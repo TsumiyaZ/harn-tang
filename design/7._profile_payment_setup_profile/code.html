@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+
+<html lang="th"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>โปรไฟล์และการรับเงิน - หารตังค์</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-primary": "#b4c5ff",
+            "tertiary-container": "#007d55",
+            "on-secondary-fixed": "#151c23",
+            "on-tertiary-fixed": "#002113",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed-dim": "#4edea3",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#213145",
+            "primary-fixed-dim": "#b4c5ff",
+            "secondary": "#585f67",
+            "error": "#ba1a1a",
+            "surface-variant": "#d3e4fe",
+            "secondary-fixed": "#dce3ec",
+            "secondary-container": "#dce3ec",
+            "surface-tint": "#0053db",
+            "primary": "#004ac6",
+            "surface-container-low": "#eff4ff",
+            "on-tertiary-container": "#bdffdb",
+            "on-tertiary-fixed-variant": "#005236",
+            "on-primary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "owed-to-you": "#10B981",
+            "on-surface-variant": "#434655",
+            "text-primary": "#0F172A",
+            "secondary-fixed-dim": "#c0c7d0",
+            "inverse-on-surface": "#eaf1ff",
+            "border-subtle": "#E2E8F0",
+            "surface": "#f8f9ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#6ffbbe",
+            "background": "#f8f9ff",
+            "you-owe": "#EF4444",
+            "ocean-blue-light": "#3B82F6",
+            "surface-bright": "#f8f9ff",
+            "primary-fixed": "#dbe1ff",
+            "on-surface": "#0b1c30",
+            "surface-container-high": "#dce9ff",
+            "outline": "#737686",
+            "surface-container-highest": "#d3e4fe",
+            "on-primary-fixed-variant": "#003ea8",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed-variant": "#40484f",
+            "tertiary": "#006242",
+            "surface-card": "#F8FAFC",
+            "surface-dim": "#cbdbf5",
+            "primary-container": "#2563eb",
+            "on-primary-container": "#eeefff",
+            "on-primary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "on-background": "#0b1c30",
+            "on-secondary-container": "#5e656d",
+            "surface-container": "#e5eeff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "display-lg-mobile": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "label-md": ["\"Inter\", \"Noto Sans Thai\", sans-serif"],
+            "body-md": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "body-lg": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "headline-lg": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "label-lg": ["\"Inter\", \"Noto Sans Thai\", sans-serif"],
+            "headline-md": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "headline-sm": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "title-md": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "display-lg": ["\"Noto Sans Thai\", \"Inter\", sans-serif"],
+            "label-sm": ["\"Inter\", \"Noto Sans Thai\", sans-serif"]
+          },
+          "fontSize": {
+            "display-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+      background-color: #f8f9ff;
+      color: #0F172A;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface text-text-primary min-h-screen pb-24 md:pb-12">
+<header class="sticky top-0 z-40 w-full bg-surface dark:bg-inverse-surface shadow-sm">
+<div class="flex justify-between items-center w-full px-4 h-14 max-w-5xl mx-auto">
+<div class="flex items-center gap-3">
+<button aria-label="ย้อนกลับ" class="w-11 h-11 flex items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all duration-150" data-icon="arrow_back" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm font-bold tracking-tight text-primary dark:text-inverse-primary">โปรไฟล์และการรับเงิน</h1>
+</div>
+<nav class="hidden md:flex items-center gap-2">
+<a class="flex items-center gap-2 px-3 py-2 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary transition-all duration-150" data-icon="group" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span>กลุ่ม</span>
+</a>
+<a class="flex items-center gap-2 px-3 py-2 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary transition-all duration-150" data-icon="add_circle" href="#">
+<span class="material-symbols-outlined text-[20px]">add_circle</span>
+<span>เพิ่มบิล</span>
+</a>
+<a class="flex items-center gap-2 px-3 py-2 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary transition-all duration-150" data-icon="account_balance_wallet" href="#">
+<span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+<span>ยอดหนี้</span>
+</a>
+<a class="flex items-center gap-2 px-3 py-2 rounded-xl font-label-lg text-label-lg bg-primary-fixed text-primary font-bold transition-all duration-150" data-icon="person" href="#">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">person</span>
+<span>โปรไฟล์</span>
+</a>
+</nav>
+<button aria-label="การแจ้งเตือน" class="w-11 h-11 flex items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all duration-150" data-icon="notifications" type="button">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</div>
+</header>
+<main class="max-w-5xl mx-auto px-4 md:px-6 pt-6 space-y-6">
+<section class="bg-surface-card border border-border-subtle rounded-2xl p-4 md:p-6 flex items-center gap-4">
+<div class="relative shrink-0">
+<img class="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border-2 border-primary-fixed" data-alt="A friendly portrait of a young Thai man in his mid-twenties with a warm, approachable smile, wearing a clean casual light-blue Oxford shirt. The background is a soft, minimalist studio backdrop in bright white and cool slate tones, illuminated by natural, even daylight. The aesthetic is modern, crisp, and trustworthy, matching a minimalist corporate fintech mobile app." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCUh4SpqQ_-9u_zsl7i8tI_8hEiR4P_OzdrRMVSyvRzusfn_Nzx5BJiaIKeohQ7GQEKSCoFT-whJiugB-CdyvXXmkpbjwCALkNwj4sI4QUvWU-ryP4s77ul67hJtnAB0C3mKz241xfUD0lq0EMDBsyU26h7Hun8fXEgdCTM-XC2sdwq_qQdGe83iDLPdZ1B5M4yPPAB9Fr9duc5iN_FBhtuSqGaeBd72K_WjWuyoqpv"/>
+<span class="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-owed-to-you text-on-primary flex items-center justify-center border-2 border-surface-container-lowest" data-icon="check">
+<span class="material-symbols-outlined text-[14px]">check</span>
+</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline-md text-headline-md font-bold text-text-primary truncate">ต้น (Ton)</h2>
+<span class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm">ยืนยันตัวตนแล้ว</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant truncate mt-0.5">ton.k@example.com</p>
+</div>
+</section>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+<section class="lg:col-span-5">
+<div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-container to-ocean-blue-light text-on-primary p-5 md:p-6 shadow-md">
+<div class="absolute -top-10 -right-10 w-36 h-36 rounded-full bg-on-primary/10 pointer-events-none"></div>
+<div class="absolute -bottom-12 -left-8 w-32 h-32 rounded-full bg-on-primary/10 pointer-events-none"></div>
+<div class="relative z-10 space-y-5">
+<div class="flex items-start justify-between gap-3">
+<div>
+<p class="font-label-sm text-label-sm text-on-primary/80">ช่องทางรับเงินโอน (PromptPay / บัญชีธนาคาร)</p>
+<p class="font-title-md text-title-md font-bold mt-1" id="preview-bank">ธนาคารกสิกรไทย (KBank)</p>
+</div>
+<div class="w-10 h-10 rounded-xl bg-on-primary/15 flex items-center justify-center shrink-0" data-icon="qr_code_2">
+<span class="material-symbols-outlined text-on-primary">qr_code_2</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4 pt-2 border-t border-on-primary/20">
+<div>
+<p class="font-label-sm text-label-sm text-on-primary/75">พร้อมเพย์ (PromptPay)</p>
+<p class="font-label-lg text-label-lg font-bold tabular-nums mt-0.5" id="preview-promptpay">089-123-4567</p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-primary/75">เลขที่บัญชี</p>
+<p class="font-label-lg text-label-lg font-bold tabular-nums mt-0.5" id="preview-account">012-3-45678-9</p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<span class="font-label-sm text-label-sm text-on-primary/80">ชื่อบัญชี: ต้น (Ton)</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-on-primary/15 font-label-sm text-label-sm" data-icon="verified">
+<span class="material-symbols-outlined text-[14px]">verified</span>
+<span>พร้อมรับโอน</span>
+</span>
+</div>
+</div>
+</div>
+</section>
+<section class="lg:col-span-7 bg-surface-card border border-border-subtle rounded-2xl p-4 md:p-6">
+<form class="space-y-4" id="payment-form" onsubmit="handleSave(event)">
+<div>
+<label class="block font-label-lg text-label-lg text-text-primary mb-1.5" for="promptpay-input">
+              เบอร์พร้อมเพย์ / เลขบัตรประชาชน
+            </label>
+<input class="w-full h-12 px-4 rounded-xl bg-surface-container-lowest border border-border-subtle font-body-lg text-body-lg text-text-primary tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-container focus:border-primary-container transition-all" id="promptpay-input" placeholder="08X-XXX-XXXX" type="text" value="089-123-4567"/>
+</div>
+<div>
+<label class="block font-label-lg text-label-lg text-text-primary mb-1.5" for="bank-select">
+              ธนาคาร
+            </label>
+<select class="w-full h-12 px-4 rounded-xl bg-surface-container-lowest border border-border-subtle font-body-lg text-body-lg text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-container focus:border-primary-container transition-all" id="bank-select">
+<option selected="" value="ธนาคารกสิกรไทย (KBank)">ธนาคารกสิกรไทย (KBank)</option>
+<option value="ธนาคารไทยพาณิชย์ (SCB)">ธนาคารไทยพาณิชย์ (SCB)</option>
+<option value="ธนาคารกรุงเทพ (BBL)">ธนาคารกรุงเทพ (BBL)</option>
+<option value="ธนาคารกรุงไทย (KTB)">ธนาคารกรุงไทย (KTB)</option>
+<option value="ธนาคารกรุงศรีอยุธยา (BAY)">ธนาคารกรุงศรีอยุธยา (BAY)</option>
+</select>
+</div>
+<div>
+<label class="block font-label-lg text-label-lg text-text-primary mb-1.5" for="account-input">
+              เลขที่บัญชี
+            </label>
+<input class="w-full h-12 px-4 rounded-xl bg-surface-container-lowest border border-border-subtle font-body-lg text-body-lg text-text-primary tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-container focus:border-primary-container transition-all" id="account-input" placeholder="XXX-X-XXXXX-X" type="text" value="012-3-45678-9"/>
+</div>
+<div class="pt-2">
+<button class="w-full h-12 rounded-xl bg-gradient-to-r from-primary-container to-ocean-blue-light text-on-primary font-label-lg text-label-lg font-bold shadow-md hover:opacity-95 active:scale-[0.99] transition-all duration-150 flex items-center justify-center gap-2" type="submit">
+<span class="material-symbols-outlined text-[20px]" data-icon="save">save</span>
+<span>บันทึกข้อมูล</span>
+</button>
+</div>
+</form>
+</section>
+</div>
+</main>
+<div class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-owed-to-you text-on-primary font-label-lg text-label-lg shadow-lg" id="toast">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+<span>บันทึกข้อมูลการรับเงินเรียบร้อยแล้ว</span>
+</div>
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-2 bg-surface dark:bg-inverse-surface shadow-sm dark:shadow-none">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-3 py-1.5 hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-primary dark:hover:text-inverse-primary active:scale-95 transition-all duration-150" data-icon="group" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-label-sm text-label-sm mt-0.5">กลุ่ม</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-3 py-1.5 hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-primary dark:hover:text-inverse-primary active:scale-95 transition-all duration-150" data-icon="add_circle" href="#">
+<span class="material-symbols-outlined">add_circle</span>
+<span class="font-label-sm text-label-sm mt-0.5">เพิ่มบิล</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-3 py-1.5 hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-primary dark:hover:text-inverse-primary active:scale-95 transition-all duration-150" data-icon="account_balance_wallet" href="#">
+<span class="material-symbols-outlined">account_balance_wallet</span>
+<span class="font-label-sm text-label-sm mt-0.5">ยอดหนี้</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-primary-fixed dark:bg-primary-container text-primary dark:text-on-primary-container rounded-xl px-3 py-1.5 active:scale-95 transition-all duration-150" data-icon="person" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">person</span>
+<span class="font-label-sm text-label-sm font-bold mt-0.5">โปรไฟล์</span>
+</a>
+</nav>
+<script>
+    const promptpayInput = document.getElementById('promptpay-input');
+    const bankSelect = document.getElementById('bank-select');
+    const accountInput = document.getElementById('account-input');
+
+    const previewPromptpay = document.getElementById('preview-promptpay');
+    const previewBank = document.getElementById('preview-bank');
+    const previewAccount = document.getElementById('preview-account');
+
+    promptpayInput.addEventListener('input', (e) => {
+      previewPromptpay.textContent = e.target.value || '-';
+    });
+
+    bankSelect.addEventListener('change', (e) => {
+      previewBank.textContent = e.target.value;
+    });
+
+    accountInput.addEventListener('input', (e) => {
+      previewAccount.textContent = e.target.value || '-';
+    });
+
+    function handleSave(event) {
+      event.preventDefault();
+      const toast = document.getElementById('toast');
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2500);
+    }
+  </script>
+</body></html>

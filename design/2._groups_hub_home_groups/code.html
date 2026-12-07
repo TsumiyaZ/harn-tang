@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+
+<html class="light" lang="th"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>หารตังค์ - กลุ่มของฉัน</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-primary": "#b4c5ff",
+            "tertiary-container": "#007d55",
+            "on-secondary-fixed": "#151c23",
+            "on-tertiary-fixed": "#002113",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed-dim": "#4edea3",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#213145",
+            "primary-fixed-dim": "#b4c5ff",
+            "secondary": "#585f67",
+            "error": "#ba1a1a",
+            "surface-variant": "#d3e4fe",
+            "secondary-fixed": "#dce3ec",
+            "secondary-container": "#dce3ec",
+            "surface-tint": "#0053db",
+            "primary": "#004ac6",
+            "surface-container-low": "#eff4ff",
+            "on-tertiary-container": "#bdffdb",
+            "on-tertiary-fixed-variant": "#005236",
+            "on-primary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "owed-to-you": "#10B981",
+            "on-surface-variant": "#434655",
+            "text-primary": "#0F172A",
+            "secondary-fixed-dim": "#c0c7d0",
+            "inverse-on-surface": "#eaf1ff",
+            "border-subtle": "#E2E8F0",
+            "surface": "#f8f9ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#6ffbbe",
+            "background": "#f8f9ff",
+            "you-owe": "#EF4444",
+            "ocean-blue-light": "#3B82F6",
+            "surface-bright": "#f8f9ff",
+            "primary-fixed": "#dbe1ff",
+            "on-surface": "#0b1c30",
+            "surface-container-high": "#dce9ff",
+            "outline": "#737686",
+            "surface-container-highest": "#d3e4fe",
+            "on-primary-fixed-variant": "#003ea8",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed-variant": "#40484f",
+            "tertiary": "#006242",
+            "surface-card": "#F8FAFC",
+            "surface-dim": "#cbdbf5",
+            "primary-container": "#2563eb",
+            "on-primary-container": "#eeefff",
+            "on-primary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "on-background": "#0b1c30",
+            "on-secondary-container": "#5e656d",
+            "surface-container": "#e5eeff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "display-lg-mobile": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "label-md": ["\"Inter, Noto Sans Thai, sans-serif\""],
+            "body-md": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "body-lg": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "headline-lg": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "label-lg": ["\"Inter, Noto Sans Thai, sans-serif\""],
+            "headline-md": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "headline-sm": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "title-md": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "display-lg": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "label-sm": ["\"Inter, Noto Sans Thai, sans-serif\""]
+          },
+          "fontSize": {
+            "display-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans Thai", "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-text-primary min-h-screen pb-24">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 w-full bg-surface/95 backdrop-blur-sm">
+<div class="flex justify-between items-center w-full px-4 h-14 max-w-5xl mx-auto">
+<div class="flex items-center gap-2">
+<span class="text-headline-md font-headline-md font-bold text-primary tracking-tight">หารตังค์</span>
+</div>
+<!-- Desktop Navigation Cluster (hidden on mobile) -->
+<nav class="hidden md:flex items-center gap-2">
+<a class="px-3 py-2 rounded-xl bg-primary-fixed text-primary font-label-lg text-label-lg flex items-center gap-1.5" href="#groups">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">group</span>
+<span>กลุ่ม</span>
+</a>
+<a class="px-3 py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-label-lg text-label-lg flex items-center gap-1.5 transition-colors" href="#add-bill">
+<span class="material-symbols-outlined text-[20px]">add_circle</span>
+<span>เพิ่มบิล</span>
+</a>
+<a class="px-3 py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-label-lg text-label-lg flex items-center gap-1.5 transition-colors" href="#balances">
+<span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+<span>ยอดหนี้</span>
+</a>
+<a class="px-3 py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-label-lg text-label-lg flex items-center gap-1.5 transition-colors" href="#profile">
+<span class="material-symbols-outlined text-[20px]">person</span>
+<span>โปรไฟล์</span>
+</a>
+</nav>
+<button aria-label="การแจ้งเตือน" class="relative flex items-center justify-center w-11 h-11 rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[24px]">notifications</span>
+<span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-you-owe"></span>
+</button>
+</div>
+</header>
+<!-- Main Content -->
+<main class="max-w-5xl mx-auto px-4 pt-3 space-y-6">
+<!-- Top Action Pills -->
+<section aria-label="การดำเนินการด่วน" class="grid grid-cols-2 gap-3">
+<button class="min-h-[48px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary-container to-ocean-blue-light text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all duration-150" onclick="showToast('เปิดหน้าสร้างกลุ่มใหม่')" type="button">
+<span>+ สร้างกลุ่มใหม่</span>
+</button>
+<button class="min-h-[48px] px-3 py-2.5 rounded-xl bg-surface-container-low text-primary-container border border-primary-container/30 font-label-lg text-label-lg flex items-center justify-center gap-1.5 hover:bg-primary-fixed/50 active:scale-95 transition-all duration-150" onclick="showToast('เปิดหน้ากรอกโค้ดหรือลิงก์กลุ่ม')" type="button">
+<span class="truncate">เข้าร่วมด้วยโค้ด/ลิงก์</span>
+</button>
+</section>
+<!-- Groups Section -->
+<section aria-labelledby="my-groups-heading" class="space-y-3">
+<div class="flex items-center justify-between">
+<h1 class="font-headline-sm text-headline-sm text-text-primary" id="my-groups-heading">กลุ่มของฉัน</h1>
+<span class="font-label-md text-label-md text-on-surface-variant">3 กลุ่ม</span>
+</div>
+<!-- Group Cards Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<!-- Card 1: ทริปเขาใหญ่ -->
+<article class="bg-surface-card border border-border-subtle rounded-2xl p-4 flex flex-col justify-between gap-4 hover:border-primary-container/40 active:scale-[0.99] transition-all duration-150 cursor-pointer">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-1">
+<h2 class="font-title-md text-title-md text-text-primary">ทริปเขาใหญ่</h2>
+<p class="font-body-md text-body-md text-on-surface-variant tabular-nums">ยอดรวม ฿12,450</p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">chevron_right</span>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-border-subtle">
+<!-- 4 Member Avatar Stack -->
+<div class="flex items-center -space-x-2">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-primary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">ม</div>
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-tertiary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">ป</div>
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">ก</div>
+<div class="w-8 h-8 rounded-full bg-surface-container-high text-primary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">น</div>
+</div>
+<!-- Emerald Green Badge -->
+<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-owed-to-you/10 text-owed-to-you font-label-md text-label-md font-semibold tabular-nums">
+              เพื่อนติดคุณ ฿1,240
+            </span>
+</div>
+</article>
+<!-- Card 2: ตี้หมูกระทะหลังสอบ -->
+<article class="bg-surface-card border border-border-subtle rounded-2xl p-4 flex flex-col justify-between gap-4 hover:border-primary-container/40 active:scale-[0.99] transition-all duration-150 cursor-pointer">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-1">
+<h2 class="font-title-md text-title-md text-text-primary">ตี้หมูกระทะหลังสอบ</h2>
+<p class="font-body-md text-body-md text-on-surface-variant tabular-nums">ยอดรวม ฿2,180</p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">chevron_right</span>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-border-subtle">
+<!-- 5 Member Avatar Stack -->
+<div class="flex items-center -space-x-2">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-primary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">อ</div>
+<div class="w-8 h-8 rounded-full bg-error-container text-error border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">บ</div>
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-tertiary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">ฟ</div>
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">ต</div>
+<div class="w-8 h-8 rounded-full bg-surface-container-highest text-primary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">+1</div>
+</div>
+<!-- Soft Coral Red Badge -->
+<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-you-owe/10 text-you-owe font-label-md text-label-md font-semibold tabular-nums">
+              คุณติดเพื่อน ฿320
+            </span>
+</div>
+</article>
+<!-- Card 3: ค่าหอพัก & น้ำไฟ -->
+<article class="bg-surface-card border border-border-subtle rounded-2xl p-4 flex flex-col justify-between gap-4 hover:border-primary-container/40 active:scale-[0.99] transition-all duration-150 cursor-pointer">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-1">
+<h2 class="font-title-md text-title-md text-text-primary">ค่าหอพัก &amp; น้ำไฟ</h2>
+<p class="font-body-md text-body-md text-on-surface-variant tabular-nums">ยอดรวม ฿8,400</p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">chevron_right</span>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-border-subtle">
+<!-- 3 Member Avatar Stack -->
+<div class="flex items-center -space-x-2">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-primary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">ม</div>
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">จ</div>
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-tertiary border-2 border-surface-card flex items-center justify-center font-label-sm text-label-sm font-semibold">พ</div>
+</div>
+<!-- Settled Badge -->
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary-container/70 text-on-surface-variant font-label-md text-label-md font-medium">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+<span>เคลียร์แล้ว</span>
+</span>
+</div>
+</article>
+</div>
+</section>
+</main>
+<!-- Toast Notification -->
+<div class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-inverse-surface text-inverse-on-surface px-4 py-2.5 rounded-xl shadow-md font-body-md text-body-md transition-opacity duration-200" id="toast">
+<span id="toast-message"></span>
+</div>
+<!-- BottomNavBar (Mobile Only) -->
+<nav aria-label="เมนูหลัก" class="md:hidden fixed bottom-0 left-0 w-full z-50 bg-surface/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.06)] flex justify-around items-center px-2 py-2">
+<!-- Active: กลุ่ม -->
+<a class="flex flex-col items-center justify-center bg-primary-fixed text-primary rounded-xl px-3 py-1.5 min-w-[64px] active:scale-95 transition-all duration-150" href="#groups">
+<span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">group</span>
+<span class="font-label-sm text-label-sm mt-0.5 font-semibold">กลุ่ม</span>
+</a>
+<!-- Center Floating Action: เพิ่มบิล -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary px-3 py-1.5 min-w-[64px] active:scale-95 transition-all duration-150" href="#add-bill">
+<div class="-mt-6 mb-0.5 w-12 h-12 rounded-full bg-gradient-to-r from-primary-container to-ocean-blue-light text-on-primary shadow-md flex items-center justify-center">
+<span class="material-symbols-outlined text-[26px]">add_circle</span>
+</div>
+<span class="font-label-sm text-label-sm">เพิ่มบิล</span>
+</a>
+<!-- ยอดหนี้ -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-primary rounded-xl px-3 py-1.5 min-w-[64px] active:scale-95 transition-all duration-150" href="#balances">
+<span class="material-symbols-outlined text-[24px]">account_balance_wallet</span>
+<span class="font-label-sm text-label-sm mt-0.5">ยอดหนี้</span>
+</a>
+<!-- โปรไฟล์ -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-primary rounded-xl px-3 py-1.5 min-w-[64px] active:scale-95 transition-all duration-150" href="#profile">
+<span class="material-symbols-outlined text-[24px]">person</span>
+<span class="font-label-sm text-label-sm mt-0.5">โปรไฟล์</span>
+</a>
+</nav>
+<script>
+    let toastTimeout;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+  </script>
+</body></html>

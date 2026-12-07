@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+
+<html class="light" lang="th"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>เพิ่มค่าใช้จ่าย - หารตังค์</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-primary": "#b4c5ff",
+            "tertiary-container": "#007d55",
+            "on-secondary-fixed": "#151c23",
+            "on-tertiary-fixed": "#002113",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed-dim": "#4edea3",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#213145",
+            "primary-fixed-dim": "#b4c5ff",
+            "secondary": "#585f67",
+            "error": "#ba1a1a",
+            "surface-variant": "#d3e4fe",
+            "secondary-fixed": "#dce3ec",
+            "secondary-container": "#dce3ec",
+            "surface-tint": "#0053db",
+            "primary": "#004ac6",
+            "surface-container-low": "#eff4ff",
+            "on-tertiary-container": "#bdffdb",
+            "on-tertiary-fixed-variant": "#005236",
+            "on-primary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "owed-to-you": "#10B981",
+            "on-surface-variant": "#434655",
+            "text-primary": "#0F172A",
+            "secondary-fixed-dim": "#c0c7d0",
+            "inverse-on-surface": "#eaf1ff",
+            "border-subtle": "#E2E8F0",
+            "surface": "#f8f9ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#6ffbbe",
+            "background": "#f8f9ff",
+            "you-owe": "#EF4444",
+            "ocean-blue-light": "#3B82F6",
+            "surface-bright": "#f8f9ff",
+            "primary-fixed": "#dbe1ff",
+            "on-surface": "#0b1c30",
+            "surface-container-high": "#dce9ff",
+            "outline": "#737686",
+            "surface-container-highest": "#d3e4fe",
+            "on-primary-fixed-variant": "#003ea8",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed-variant": "#40484f",
+            "tertiary": "#006242",
+            "surface-card": "#F8FAFC",
+            "surface-dim": "#cbdbf5",
+            "primary-container": "#2563eb",
+            "on-primary-container": "#eeefff",
+            "on-primary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "on-background": "#0b1c30",
+            "on-secondary-container": "#5e656d",
+            "surface-container": "#e5eeff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "display-lg-mobile": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "label-md": ["\"Inter, Noto Sans Thai, sans-serif\""],
+            "body-md": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "body-lg": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "headline-lg": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "label-lg": ["\"Inter, Noto Sans Thai, sans-serif\""],
+            "headline-md": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "headline-sm": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "title-md": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "display-lg": ["\"Noto Sans Thai, Inter, sans-serif\""],
+            "label-sm": ["\"Inter, Noto Sans Thai, sans-serif\""]
+          },
+          "fontSize": {
+            "display-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans Thai", "Inter", sans-serif;
+      background-color: #f8f9ff;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-surface text-text-primary min-h-screen pb-28">
+<!-- TopAppBar (Task-focused sub-page: no BottomNavBar, no border-b per Shell Border Ban) -->
+<header class="sticky top-0 z-40 w-full bg-surface/95 backdrop-blur-md shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+<div class="flex justify-between items-center w-full px-4 h-14 max-w-5xl mx-auto">
+<button aria-label="ย้อนกลับ" class="w-11 h-11 -ml-2 flex items-center justify-center rounded-full text-text-primary hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm font-bold tracking-tight text-text-primary">เพิ่มค่าใช้จ่าย</h1>
+<div class="w-11 h-11 flex items-center justify-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded-full">ทริปเชียงใหม่</span>
+</div>
+</div>
+</header>
+<main class="max-w-5xl mx-auto px-4 pt-4 space-y-6">
+<!-- Top Quick-Action Bar -->
+<section aria-label="วิธีการเพิ่มบิล" class="grid grid-cols-12 gap-3">
+<button class="col-span-8 h-12 rounded-xl bg-gradient-to-r from-primary-container to-ocean-blue-light text-on-primary shadow-[0_4px_12px_rgba(37,99,235,0.22)] flex items-center justify-center gap-2 px-4 active:scale-95 transition-all duration-150" id="btn-scan-ai" type="button">
+<span class="material-symbols-outlined text-[20px]">photo_camera</span>
+<span class="font-label-lg text-label-lg truncate">ถ่ายรูปบิลให้ AI อ่านรายการ</span>
+</button>
+<button class="col-span-4 h-12 rounded-xl bg-surface-container-lowest border border-border-subtle text-text-primary hover:bg-surface-card flex items-center justify-center gap-1.5 px-3 active:scale-95 transition-all duration-150" id="btn-manual-entry" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">edit_note</span>
+<span class="font-label-lg text-label-lg truncate">กรอกรายการเอง</span>
+</button>
+</section>
+<!-- Paid By ("ใครเป็นคนสำรองจ่าย") -->
+<section aria-label="ใครเป็นคนสำรองจ่าย" class="space-y-3">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-text-primary">ใครเป็นคนสำรองจ่าย</h2>
+<span class="font-label-md text-label-md text-primary bg-primary-fixed/60 px-2.5 py-0.5 rounded-full" id="paid-by-label">บอส จ่ายก่อน</span>
+</div>
+<div class="flex items-center gap-4 overflow-x-auto no-scrollbar py-1 px-0.5" id="paid-by-list">
+<!-- บอส (Selected) -->
+<button class="paid-by-btn flex flex-col items-center gap-1.5 min-w-[60px] active:scale-95 transition-all duration-150" data-member="บอส" type="button">
+<div class="w-12 h-12 rounded-full bg-primary-fixed text-primary font-title-md text-title-md flex items-center justify-center ring-2 ring-primary-container ring-offset-2 ring-offset-surface shadow-sm">
+            บ
+          </div>
+<span class="font-label-md text-label-md text-primary font-semibold">บอส</span>
+</button>
+<!-- ต้น -->
+<button class="paid-by-btn flex flex-col items-center gap-1.5 min-w-[60px] active:scale-95 transition-all duration-150" data-member="ต้น" type="button">
+<div class="w-12 h-12 rounded-full bg-surface-container-lowest border border-border-subtle text-on-surface-variant font-title-md text-title-md flex items-center justify-center">
+            ต
+          </div>
+<span class="font-label-md text-label-md text-on-surface-variant">ต้น</span>
+</button>
+<!-- มายด์ -->
+<button class="paid-by-btn flex flex-col items-center gap-1.5 min-w-[60px] active:scale-95 transition-all duration-150" data-member="มายด์" type="button">
+<div class="w-12 h-12 rounded-full bg-surface-container-lowest border border-border-subtle text-on-surface-variant font-title-md text-title-md flex items-center justify-center">
+            ม
+          </div>
+<span class="font-label-md text-label-md text-on-surface-variant">มายด์</span>
+</button>
+<!-- แพรว -->
+<button class="paid-by-btn flex flex-col items-center gap-1.5 min-w-[60px] active:scale-95 transition-all duration-150" data-member="แพรว" type="button">
+<div class="w-12 h-12 rounded-full bg-surface-container-lowest border border-border-subtle text-on-surface-variant font-title-md text-title-md flex items-center justify-center">
+            พ
+          </div>
+<span class="font-label-md text-label-md text-on-surface-variant">แพรว</span>
+</button>
+</div>
+</section>
+<!-- Split Mode Toggle Pill -->
+<section aria-label="รูปแบบการหาร" class="bg-surface-container-lowest border border-border-subtle p-1 rounded-xl flex items-center">
+<button class="split-mode-btn flex-1 h-11 rounded-lg font-label-lg text-label-lg text-on-surface-variant flex items-center justify-center gap-1.5 transition-all duration-150" id="mode-equal" type="button">
+<span class="material-symbols-outlined text-[18px]">group</span>
+<span>หารเท่าทุกคน</span>
+</button>
+<button class="split-mode-btn flex-1 h-11 rounded-lg font-label-lg text-label-lg bg-primary-fixed text-primary flex items-center justify-center gap-1.5 shadow-sm transition-all duration-150" id="mode-by-item" type="button">
+<span class="material-symbols-outlined text-[18px]">receipt_long</span>
+<span>เลือกรายการให้แต่ละคน</span>
+</button>
+</section>
+<!-- AI Extracted Item List -->
+<section aria-label="รายการอาหารจาก AI" class="space-y-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary-container">auto_awesome</span>
+<h2 class="font-title-md text-title-md text-text-primary">รายการที่ AI อ่านได้</h2>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">3 รายการ</span>
+</div>
+<div class="space-y-3" id="items-container">
+<!-- Item 1: หมูสามชั้นสไลด์ ฿180 -->
+<article class="item-card bg-surface-card border border-border-subtle rounded-xl p-4 space-y-3" data-price="180">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-0.5">
+<h3 class="font-title-md text-title-md text-text-primary">หมูสามชั้นสไลด์</h3>
+<p class="font-label-md text-label-md text-on-surface-variant item-split-summary">หาร 4 คน • คนละ ฿45</p>
+</div>
+<div class="flex items-center gap-1">
+<span class="font-title-md text-title-md text-text-primary tabular-nums mr-1.5">฿180</span>
+<button aria-label="แก้ไขรายการ" class="w-11 h-11 -my-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button aria-label="ลบรายการ" class="w-11 h-11 -my-2 -mr-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-error-container hover:text-error active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-2 pt-1 border-t border-border-subtle/70">
+<button class="member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="true" type="button">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center">บ</span>
+<span>บอส</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="true" type="button">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center">ต</span>
+<span>ต้น</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="true" type="button">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center">ม</span>
+<span>มายด์</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="true" type="button">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center">พ</span>
+<span>แพรว</span>
+</button>
+</div>
+</article>
+<!-- Item 2: น้ำอัดลม ฿60 -->
+<article class="item-card bg-surface-card border border-border-subtle rounded-xl p-4 space-y-3" data-price="60">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-0.5">
+<h3 class="font-title-md text-title-md text-text-primary">น้ำอัดลม</h3>
+<p class="font-label-md text-label-md text-on-surface-variant item-split-summary">หาร 2 คน • คนละ ฿30</p>
+</div>
+<div class="flex items-center gap-1">
+<span class="font-title-md text-title-md text-text-primary tabular-nums mr-1.5">฿60</span>
+<button aria-label="แก้ไขรายการ" class="w-11 h-11 -my-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button aria-label="ลบรายการ" class="w-11 h-11 -my-2 -mr-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-error-container hover:text-error active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-2 pt-1 border-t border-border-subtle/70">
+<button class="member-chip h-9 px-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="false" type="button">
+<span class="w-5 h-5 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-bold flex items-center justify-center">บ</span>
+<span>บอส</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="true" type="button">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center">ต</span>
+<span>ต้น</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="true" type="button">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center">ม</span>
+<span>มายด์</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="false" type="button">
+<span class="w-5 h-5 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-bold flex items-center justify-center">พ</span>
+<span>แพรว</span>
+</button>
+</div>
+</article>
+<!-- Item 3: เนื้อวากิวถาดพิเศษ ฿250 -->
+<article class="item-card bg-surface-card border border-border-subtle rounded-xl p-4 space-y-3" data-price="250">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-0.5">
+<h3 class="font-title-md text-title-md text-text-primary">เนื้อวากิวถาดพิเศษ</h3>
+<p class="font-label-md text-label-md text-on-surface-variant item-split-summary">หาร 1 คน • คนละ ฿250</p>
+</div>
+<div class="flex items-center gap-1">
+<span class="font-title-md text-title-md text-text-primary tabular-nums mr-1.5">฿250</span>
+<button aria-label="แก้ไขรายการ" class="w-11 h-11 -my-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button aria-label="ลบรายการ" class="w-11 h-11 -my-2 -mr-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-error-container hover:text-error active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-2 pt-1 border-t border-border-subtle/70">
+<button class="member-chip h-9 px-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="false" type="button">
+<span class="w-5 h-5 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-bold flex items-center justify-center">บ</span>
+<span>บอส</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="false" type="button">
+<span class="w-5 h-5 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-bold flex items-center justify-center">ต</span>
+<span>ต้น</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="false" type="button">
+<span class="w-5 h-5 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-bold flex items-center justify-center">ม</span>
+<span>มายด์</span>
+</button>
+<button class="member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all" data-selected="true" type="button">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center">พ</span>
+<span>แพรว</span>
+</button>
+</div>
+</article>
+</div>
+<!-- "+ เพิ่มรายการ" dashed button -->
+<button class="w-full h-12 rounded-xl border-2 border-dashed border-border-subtle bg-surface-container-lowest/60 text-on-surface-variant hover:border-primary-container hover:text-primary hover:bg-primary-fixed/20 font-label-lg text-label-lg flex items-center justify-center gap-1.5 active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>+ เพิ่มรายการ</span>
+</button>
+</section>
+</main>
+<!-- Sticky Bottom Bar -->
+<footer class="fixed bottom-0 left-0 right-0 z-50 bg-surface-container-lowest/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+<div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">รวมทั้งหมด</span>
+<span class="font-display-lg-mobile text-display-lg-mobile text-text-primary tabular-nums leading-tight">฿490</span>
+</div>
+<button class="flex-1 max-w-[220px] h-12 rounded-xl bg-gradient-to-r from-primary-container to-ocean-blue-light text-on-primary font-label-lg text-label-lg shadow-[0_4px_12px_rgba(37,99,235,0.28)] flex items-center justify-center gap-2 active:scale-95 transition-all duration-150" id="btn-save-bill" type="button">
+<span>บันทึกบิล</span>
+<span class="material-symbols-outlined text-[18px]">check_circle</span>
+</button>
+</div>
+</footer>
+<script>
+    // Paid-by selector interaction
+    const paidByBtns = document.querySelectorAll('.paid-by-btn');
+    const paidByLabel = document.getElementById('paid-by-label');
+
+    paidByBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        paidByBtns.forEach(b => {
+          const avatar = b.querySelector('div');
+          const name = b.querySelector('span');
+          avatar.className = 'w-12 h-12 rounded-full bg-surface-container-lowest border border-border-subtle text-on-surface-variant font-title-md text-title-md flex items-center justify-center';
+          name.className = 'font-label-md text-label-md text-on-surface-variant';
+        });
+        const activeAvatar = btn.querySelector('div');
+        const activeName = btn.querySelector('span');
+        activeAvatar.className = 'w-12 h-12 rounded-full bg-primary-fixed text-primary font-title-md text-title-md flex items-center justify-center ring-2 ring-primary-container ring-offset-2 ring-offset-surface shadow-sm';
+        activeName.className = 'font-label-md text-label-md text-primary font-semibold';
+        paidByLabel.textContent = `${btn.dataset.member} จ่ายก่อน`;
+      });
+    });
+
+    // Split mode toggle
+    const modeEqual = document.getElementById('mode-equal');
+    const modeByItem = document.getElementById('mode-by-item');
+
+    function setSplitMode(activeBtn, inactiveBtn) {
+      activeBtn.className = 'split-mode-btn flex-1 h-11 rounded-lg font-label-lg text-label-lg bg-primary-fixed text-primary flex items-center justify-center gap-1.5 shadow-sm transition-all duration-150';
+      inactiveBtn.className = 'split-mode-btn flex-1 h-11 rounded-lg font-label-lg text-label-lg text-on-surface-variant flex items-center justify-center gap-1.5 transition-all duration-150';
+    }
+
+    modeEqual.addEventListener('click', () => setSplitMode(modeEqual, modeByItem));
+    modeByItem.addEventListener('click', () => setSplitMode(modeByItem, modeEqual));
+
+    // Member chip toggle per item
+    document.querySelectorAll('.member-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const isSelected = chip.dataset.selected === 'true';
+        const nextState = !isSelected;
+        chip.dataset.selected = String(nextState);
+        const badge = chip.querySelector('span:first-child');
+
+        if (nextState) {
+          chip.className = 'member-chip h-9 px-3 rounded-xl border border-primary-container bg-primary-fixed text-primary font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all';
+          badge.className = 'w-5 h-5 rounded-full bg-primary-container text-on-primary text-[11px] font-bold flex items-center justify-center';
+        } else {
+          chip.className = 'member-chip h-9 px-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md flex items-center gap-1.5 active:scale-95 transition-all';
+          badge.className = 'w-5 h-5 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-bold flex items-center justify-center';
+        }
+
+        // Update item split summary
+        const card = chip.closest('.item-card');
+        const price = Number(card.dataset.price);
+        const selectedCount = card.querySelectorAll('.member-chip[data-selected="true"]').length;
+        const summary = card.querySelector('.item-split-summary');
+        if (selectedCount > 0) {
+          const perPerson = Math.round(price / selectedCount);
+          summary.textContent = `หาร ${selectedCount} คน • คนละ ฿${perPerson}`;
+        } else {
+          summary.textContent = 'ยังไม่ได้เลือกคนหาร';
+        }
+      });
+    });
+  </script>
+</body></html>

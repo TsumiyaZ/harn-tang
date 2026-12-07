@@ -1,0 +1,119 @@
+export type MemberTone =
+  | "blue"
+  | "green"
+  | "amber"
+  | "rose"
+  | "violet"
+  | "slate"
+  | "teal";
+
+export interface Member {
+  id: string;
+  name: string;
+  initial: string;
+  tone: MemberTone;
+  email?: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  emoji: string;
+  inviteCode: string;
+  memberIds: string[];
+  createdAt: string;
+  location?: string;
+}
+
+export interface BillItem {
+  id: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  participantIds: string[];
+}
+
+export type SplitMode = "equal" | "exact" | "itemized";
+export type BillSource = "ai" | "manual";
+
+export interface Bill {
+  id: string;
+  groupId: string;
+  title: string;
+  icon: string;
+  paidById: string;
+  createdAt: string;
+  items: BillItem[];
+  splitMode: SplitMode;
+  participantIds: string[];
+  exactShares?: Record<string, number>;
+  vatPercent: number;
+  servicePercent: number;
+  subtotal: number;
+  vatAmount: number;
+  serviceAmount: number;
+  total: number;
+  /** Final amount each member owes for this bill (already includes VAT / service). */
+  shares: Record<string, number>;
+  source: BillSource;
+  note?: string;
+}
+
+export type LedgerKind = "bill" | "settlement";
+
+export interface LedgerEntry {
+  id: string;
+  groupId: string;
+  fromId: string; // debtor
+  toId: string; // creditor
+  amount: number;
+  kind: LedgerKind;
+  billId?: string;
+  createdAt: string;
+}
+
+export interface PaymentProfile {
+  method: "promptpay" | "bank";
+  promptPay: string;
+  bank: string;
+  bankId: string;
+  accountNumber: string;
+  accountName: string;
+}
+
+export interface Profile {
+  name: string;
+  email: string;
+  tone: MemberTone;
+}
+
+export interface NewBillInput {
+  groupId: string;
+  title: string;
+  icon: string;
+  paidById: string;
+  source: BillSource;
+  splitMode: SplitMode;
+  participantIds: string[];
+  items: BillItem[];
+  exactShares?: Record<string, number>;
+  /** Final bill amount for equal / exact manual bills. */
+  amount?: number;
+  vatPercent: number;
+  servicePercent: number;
+  note?: string;
+}
+
+export interface CalculatedBill {
+  shares: Record<string, number>;
+  subtotal: number;
+  vatAmount: number;
+  serviceAmount: number;
+  total: number;
+}
+
+export interface PairBalance {
+  memberId: string;
+  /** Positive = they owe you. Negative = you owe them. */
+  amount: number;
+}

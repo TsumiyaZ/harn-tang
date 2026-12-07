@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# หารตังค์ (Harn-Tang)
 
-## Getting Started
+เว็บแอปหารบิลและติดตามหนี้กับเพื่อนแบบ group-centric — สร้างกลุ่ม ถ่ายใบเสร็จให้ AI แยกรายการ หารค่าใช้จ่าย และเคลียร์ยอดผ่าน PromptPay
+โปรเจกต์นี้เป็น **mock-up หรือ front-end demo** ทั้งหมด ยังไม่เชื่อมต่อฐานข้อมูล, AI API หรือ Google OAuth จริง
 
-First, run the development server:
+## เริ่มใช้งาน
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+เปิด http://localhost:3000 — หน้าแรกคือหน้าเข้าสู่ระบบ
+กด **"ใช้บัญชีตัวอย่าง (ต้น / Ton)"** แล้วกดเข้าสู่ระบบเพื่อเข้าเดโมทันที
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+คำสั่งอื่น:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build   # production build
+npm run lint    # eslint
+npx tsc --noEmit
+```
 
-## Learn More
+## เส้นทางหลัก
 
-To learn more about Next.js, take a look at the following resources:
+| Route | หน้า |
+| --- | --- |
+| `/` | เข้าสู่ระบบ / สมัครสมาชิก (Email + mock Google) |
+| `/groups` | หน้ารวมกลุ่ม, สร้างกลุ่ม, เข้าร่วมด้วยโค้ด/ลิงก์ |
+| `/groups/[groupId]` | หน้ากลุ่ม: สรุปยอด, รายการบิล, เชิญเพื่อน, เพิ่มบิล |
+| `/groups/[groupId]/add-bill` | สแกนใบเสร็จด้วย AI / กรอกเอง + 3 โหมดหาร + VAT/Service |
+| `/bills/[billId]` | รายละเอียดบิลและส่วนแบ่งของแต่ละคน |
+| `/debts` | Dashboard หนี้, กรองตามกลุ่ม, PromptPay QR, แนบสลิป, เคลียร์ยอด |
+| `/profile` | โปรไฟล์และช่องทางรับเงิน (PromptPay/ธนาคาร) |
+| `/join/[code]` | หน้าคำเชิญเข้าร่วมกลุ่มจากลิงก์ |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## รหัสกลุ่มสำหรับเดโม
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| รหัส | กลุ่ม | สถานะของผู้ใช้เดโม |
+| --- | --- | --- |
+| `CMX66` | ทริปเชียงใหม่ 2569 | ยังไม่เป็นสมาชิก — ใช้ทดสอบ flow เข้าร่วมกลุ่ม |
+| `HAIK66` | ทริปเขาใหญ่ | เป็นสมาชิกแล้ว |
+| `MOOK66` | ตี้หมูกระทะหลังสอบ | เป็นสมาชิกแล้ว |
+| `HOME66` | ค่าหอพัก & น้ำไฟ | เป็นสมาชิกแล้ว |
 
-## Deploy on Vercel
+ลิงก์เชิญมีรูปแบบ `/join/<CODE>` และคัดลอกได้จากปุ่ม "เชิญเพื่อน" ในหน้ากลุ่ม
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## ข้อมูลเดโมเริ่มต้น
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- ผู้ใช้: ต้น (Ton) — `ton.k@example.com`
+- หนี้เริ่มต้น: ติดบอส ฿320, มายด์ติดคุณ ฿1,240
+- บิลตัวอย่างหลัก: ร้านหมูกระทะติดแอร์ ฿1,780 (AI scan, 4 คน)
+- ช่องทางรับเงิน: พร้อมเพย์ `089-123-4567` / KBank `012-3-45678-9`
+
+## โครงสร้างโค้ด
+
+```
+app/                    route files + globals.css + root layout
+components/
+  layout/               header, nav, shell, brand, skeleton
+  providers/            AppProvider (mock state ทั้งแอป)
+  ui/                   icon, button, form, modal, toast, avatar, QR ฯลฯ
+features/
+  auth/                 หน้า login/register
+  groups/               groups hub, group workspace, dialogs, join page
+  bills/                add-bill, bill detail, item editor
+  debts/                debt dashboard + settle card
+  profile/              profile & payment setup
+lib/
+  types.ts              domain types
+  mock-data.ts          seed data ทั้งหมด
+  finance.ts            สูตรหารบิล, net balance, settlement engine
+  utils.ts              ตัวช่วยจัดรูปแบบเงิน/วันที่
+```
+
+สถานะ mock ทั้งหมดอยู่ใน `AppProvider` (client-side) จึงคงอยู่ข้ามการนำทางภายในแอป
+แต่จะรีเซ็ตเมื่อรีเฟรชหน้า — กด "รีเซ็ตข้อมูลตัวอย่าง" ในหน้าโปรไฟล์เพื่อกลับค่าเริ่มต้นได้
+
+## หมายเหตุ
+
+- AI scan เป็นการจำลองขั้นตอนและสร้างรายการใบเสร็จตัวอย่าง
+- QR ในหน้า settle/invite เป็นภาพ QR สำหรับเดโม ไม่ใช่ payload EMVCo จริง
+- Google login และการแนบสลิปเป็น mock interaction

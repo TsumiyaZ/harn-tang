@@ -1,0 +1,480 @@
+"use client";
+
+import { use, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useApp } from "@/components/providers/app-provider";
+import { AppHeader } from "@/components/layout/app-header";
+import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { Button, IconButton } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { useToast } from "@/components/ui/toast";
+import { pairBalances } from "@/lib/finance";
+import type { Bill } from "@/lib/types";
+import { cn, formatDateTime, thb } from "@/lib/utils";
+
+const splitModeLabel = {
+  equal: "หารเท่ากันทุกคน",
+  exact: "ระบุยอดแต่ละคน",
+  itemized: "หารตามรายการ",
+} as const;
+
+export function BillDetailPage({
+  params,
+}: {
+  params: Promise<{ billId: string }>;
+}) {
+  const { billId } = use(params);
+  const { billById } = useApp();
+  const bill = billById(billId);
+
+  if (!bill) return <MissingBill />;
+  return <BillDetail bill={bill} />;
+}
+
+function MissingBill() {
+  const router = useRouter();
+  return (
+    <div className="grid min-h-dvh place-items-center bg-surface px-4">
+      <div className="w-full max-w-sm rounded-3xl border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-soft">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary-fixed text-primary">
+          <Icon name="receipt_long" size={28} />
+        </span>
+        <h1 className="mt-3 text-headline-sm text-text-primary">ไม่พบบิลนี้</h1>
+        <p className="mt-1 text-body-md text-on-surface-variant">
+          บิลอาจถูกลบ หรือลิงก์ไม่ถูกต้อง
+        </p>
+        <Button className="mt-4" onClick={() => router.push("/groups")}>
+          กลับไปหน้ากลุ่ม
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function BillDetail({ bill }: { bill: Bill }) {
+  const router = useRouter();
+  const {
+    groupById,
+    memberById,
+    currentUserId,
+    members,
+    ledger,
+    setDebtFilter,
+  } = useApp();
+  const toast = useToast();
+  const [shared, setShared] = useState(false);
+
+  const group = groupById(bill.groupId);
+  const payer = memberById(bill.paidById);
+  const myShare = bill.shares[currentUserId] ?? 0;
+  const isPayer = bill.paidById === currentUserId;
+
+  const participants = useMemo(() => {
+    const ids = Object.keys(bill.shares).filter(
+      (id) => (bill.shares[id] ?? 0) > 0.004,
+    );
+    return ids
+      .map((id) => memberById(id))
+      .filter((member): member is NonNullable<typeof member> => Boolean(member))
+      .sort((a, b) => {
+        if (a.id === bill.paidById) return -1;
+        if (b.id === bill.paidById) return 1;
+        return a.name.localeCompare(b.name, "th");
+      });
+  }, [bill.shares, bill.paidById, memberById]);
+
+  const dueToPayer = useMemo(() => {
+    if (isPayer) return 0;
+    const pair = pairBalances(ledger, currentUserId).find(
+      (row) => row.memberId === bill.paidById,
+    );
+    return pair && pair.amount < 0 ? Math.abs(pair.amount) : 0;
+  }, [isPayer, ledger, currentUserId, bill.paidById]);
+
+  const myDueForBill = Math.min(myShare, dueToPayer);
+
+  async function shareBill() {
+    const url = `${window.location.origin}/bills/${bill.id}`;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({
+          title: `${bill.title} · หารตังค์`,
+          text: `สรุปบิล "${bill.title}" ยอดรวม ${thb(bill.total)}`,
+          url,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      toast("คัดลอกลิงก์บิลแล้ว");
+      setTimeout(() => setShared(false), 1800);
+    } catch {
+      // user cancelled the share sheet
+    }
+  }
+
+  function goSettle() {
+    setDebtFilter(bill.groupId);
+    router.push("/debts");
+  }
+
+  return (
+    <div className="min-h-dvh bg-surface pb-10">
+      <AppHeader
+        variant="back"
+        title="รายละเอียดบิล"
+        backHref={group ? `/groups/${group.id}` : "/groups"}
+        actions={
+          <>
+            <IconButton
+              icon={shared ? "check" : "share"}
+              label="แชร์บิล"
+              onClick={shareBill}
+              className={shared ? "text-owed-to-you" : undefined}
+            />
+            <IconButton
+              icon="edit"
+              label="แก้ไขบิล"
+              onClick={() =>
+                toast("เดโม: การแก้ไขบิลจะเปิดใช้เมื่อเชื่อมฐานข้อมูล", "info")
+              }
+            />
+          </>
+        }
+      />
+
+      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-5">
+        <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+          <div className="border-b border-dashed border-border-subtle p-5 pb-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface-container-low text-primary">
+                  <Icon name={bill.icon} size={24} />
+                </span>
+                <div className="min-w-0">
+                  <h1 className="truncate text-headline-md font-bold text-text-primary">
+                    {bill.title}
+                  </h1>
+                  <p className="mt-0.5 text-body-md text-on-surface-variant">
+                    {formatDateTime(bill.createdAt)}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2.5 py-1 text-label-sm font-semibold",
+                  bill.source === "ai"
+                    ? "bg-tertiary-fixed text-tertiary"
+                    : "bg-secondary-container text-on-secondary-container",
+                )}
+              >
+                {bill.source === "ai" ? "AI สแกน" : "กรอกเอง"}
+              </span>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <span className="block text-label-md text-on-surface-variant">
+                  ยอดรวมทั้งหมด
+                </span>
+                <p className="money mt-0.5 text-display-lg-mobile font-bold text-text-primary md:text-headline-lg">
+                  {thb(bill.total, { decimals: bill.total % 1 !== 0 })}
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1.5 text-primary">
+                <Icon name="payments" size={16} filled />
+                <span className="text-label-md font-semibold">
+                  {payer?.name ?? "เพื่อน"} เป็นคนสำรองจ่าย
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-label-lg font-semibold text-on-surface-variant">
+                {bill.items.length > 0
+                  ? `รายการในบิล (${bill.items.length})`
+                  : `วิธีหาร · ${splitModeLabel[bill.splitMode]}`}
+              </h2>
+              {bill.items.length > 0 && (
+                <span className="rounded-full bg-surface-card px-2.5 py-1 text-label-sm text-on-surface-variant">
+                  {splitModeLabel[bill.splitMode]}
+                </span>
+              )}
+            </div>
+
+            {bill.items.length === 0 ? (
+              <div className="rounded-xl bg-surface-card px-4 py-3.5">
+                <p className="text-body-md text-on-surface-variant">
+                  บิลนี้หารเท่ากัน {participants.length} คน
+                  {bill.total > 0 && participants.length > 0
+                    ? ` · คนละ ${thb(bill.total / participants.length, {
+                        decimals: (bill.total / participants.length) % 1 !== 0,
+                      })}`
+                    : ""}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border-subtle">
+                {bill.items.map((item) => {
+                  const amount = item.quantity * item.unitPrice;
+                  const itemMembers = members.filter((member) =>
+                    item.participantIds.includes(member.id),
+                  );
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-title-md font-semibold text-text-primary">
+                          {item.name}
+                          {item.quantity > 1 && (
+                            <span className="ml-1 text-label-md font-normal text-on-surface-variant">
+                              x{item.quantity}
+                            </span>
+                          )}
+                        </p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <AvatarStack members={itemMembers} max={4} size="xs" />
+                          <span className="text-label-sm text-on-surface-variant">
+                            {itemMembers.length > 0
+                              ? `หาร ${itemMembers.length} คน`
+                              : "ยังไม่ได้เลือกคนหาร"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="money text-title-md font-semibold text-text-primary">
+                          {thb(amount, { decimals: amount % 1 !== 0 })}
+                        </p>
+                        <p className="money text-label-sm text-on-surface-variant">
+                          {itemMembers.length > 0
+                            ? `${thb(amount / itemMembers.length, {
+                                decimals: (amount / itemMembers.length) % 1 !== 0,
+                              })} / คน`
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {(bill.vatAmount > 0 || bill.serviceAmount > 0) && (
+              <div className="space-y-1.5 border-t border-dashed border-border-subtle pt-4">
+                <Row label="ยอดอาหาร/สินค้า" value={bill.subtotal} />
+                {bill.vatAmount > 0 && (
+                  <Row label={`VAT ${bill.vatPercent}%`} value={bill.vatAmount} />
+                )}
+                {bill.serviceAmount > 0 && (
+                  <Row
+                    label={`Service ${bill.servicePercent}%`}
+                    value={bill.serviceAmount}
+                  />
+                )}
+              </div>
+            )}
+
+            {bill.note && (
+              <div className="flex items-start gap-2 rounded-xl bg-surface-card px-3.5 py-3">
+                <Icon
+                  name="sticky_note_2"
+                  size={17}
+                  className="mt-0.5 shrink-0 text-primary"
+                />
+                <p className="text-body-md leading-relaxed text-on-surface-variant">
+                  {bill.note}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {!isPayer && myShare > 0.004 && (
+          <section
+            className={cn(
+              "rounded-2xl border p-4",
+              dueToPayer > 0.004
+                ? "border-you-owe/25 bg-you-owe/10"
+                : "border-owed-to-you/25 bg-owed-to-you/10",
+            )}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  className={cn(
+                    "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
+                    dueToPayer > 0.004
+                      ? "bg-surface-container-lowest text-you-owe"
+                      : "bg-surface-container-lowest text-owed-to-you",
+                  )}
+                >
+                  <Icon
+                    name={dueToPayer > 0.004 ? "account_balance_wallet" : "check_circle"}
+                    size={20}
+                    filled={dueToPayer <= 0.004}
+                  />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-label-md text-on-surface-variant">
+                    {dueToPayer > 0.004
+                      ? `ยอดที่คุณค้างจ่าย ${payer?.name ?? "เพื่อน"}`
+                      : "บิลนี้เคลียร์แล้ว"}
+                  </p>
+                  <p
+                    className={cn(
+                      "money text-headline-sm font-bold",
+                      dueToPayer > 0.004 ? "text-you-owe" : "text-owed-to-you",
+                    )}
+                  >
+                    {dueToPayer > 0.004
+                      ? thb(dueToPayer, { decimals: dueToPayer % 1 !== 0 })
+                      : `ส่วนของคุณ ${thb(myShare, { decimals: myShare % 1 !== 0 })}`}
+                  </p>
+                  {myDueForBill > 0.004 && dueToPayer > myDueForBill + 0.004 && (
+                    <p className="mt-0.5 text-label-sm text-on-surface-variant">
+                      บิลนี้ {thb(myShare, { decimals: myShare % 1 !== 0 })}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {dueToPayer > 0.004 && (
+                <Button size="sm" onClick={goSettle} className="shrink-0">
+                  เคลียร์ยอด
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
+
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-headline-sm text-text-primary">
+              สรุปยอดของแต่ละคนในบิลนี้
+            </h2>
+            <span className="text-label-md text-on-surface-variant">
+              {participants.length} คน
+            </span>
+          </div>
+
+          <div className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface-card">
+            {participants.map((member) => {
+              const share = bill.shares[member.id] ?? 0;
+              const isBillPayer = member.id === bill.paidById;
+              const isMe = member.id === currentUserId;
+              const recovered = Math.max(0, bill.total - share);
+              return (
+                <div
+                  key={member.id}
+                  className={cn(
+                    "flex items-center justify-between gap-3 p-4",
+                    isBillPayer && "bg-surface-container-lowest",
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar member={member} size="lg" />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-title-md font-semibold text-text-primary">
+                          {member.name}
+                          {isMe && (
+                            <span className="ml-1 text-label-sm font-medium text-primary">
+                              (คุณ)
+                            </span>
+                          )}
+                        </p>
+                        {isBillPayer && (
+                          <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-label-sm font-semibold text-primary">
+                            ผู้จ่าย
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className={cn(
+                          "mt-0.5 text-label-md",
+                          isBillPayer
+                            ? recovered > 0.004
+                              ? "text-owed-to-you"
+                              : "text-on-surface-variant"
+                            : isMe
+                              ? "text-you-owe"
+                              : "text-on-surface-variant",
+                        )}
+                      >
+                        {isBillPayer
+                          ? recovered > 0.004
+                            ? `ได้รับคืนสุทธิ ${thb(recovered, { decimals: recovered % 1 !== 0 })}`
+                            : "จ่ายเองทั้งหมด"
+                          : isMe
+                            ? `ค้างจ่าย ${payer?.name ?? "ผู้จ่าย"}`
+                            : `${member.name} ค้างจ่าย ${payer?.name ?? "ผู้จ่าย"}`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p
+                      className={cn(
+                        "money text-title-md font-semibold",
+                        isBillPayer
+                          ? "text-text-primary"
+                          : isMe
+                            ? "text-you-owe"
+                            : "text-text-primary",
+                      )}
+                    >
+                      {thb(share, { decimals: share % 1 !== 0 })}
+                    </p>
+                    <p className="text-label-sm text-on-surface-variant">
+                      {isBillPayer ? "ส่วนแบ่งของผู้จ่าย" : "ส่วนแบ่ง"}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <div className="flex items-start gap-2.5 rounded-xl bg-surface-container-lowest px-3.5 py-3 text-label-md text-on-surface-variant">
+          <Icon name="groups" size={17} className="mt-0.5 shrink-0 text-primary" />
+          <p>
+            ทุกคนในกลุ่ม {group?.name ?? "นี้"} เห็นบิลนี้ร่วมกัน
+            และยอดหนี้จะถูกนำไปคำนวณในหน้าสรุปยอดหนี้โดยอัตโนมัติ
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {group && (
+            <Button
+              variant="secondary"
+              onClick={() => router.push(`/groups/${group.id}/add-bill`)}
+              icon={<Icon name="add" size={18} />}
+            >
+              เพิ่มบิลใหม่ในกลุ่ม
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            onClick={() => router.push("/groups")}
+            icon={<Icon name="group" size={18} />}
+          >
+            ดูกลุ่มทั้งหมด
+          </Button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex items-center justify-between text-body-md">
+      <span className="text-on-surface-variant">{label}</span>
+      <span className="money font-medium text-text-primary">
+        {thb(value, { decimals: value % 1 !== 0 })}
+      </span>
+    </div>
+  );
+}

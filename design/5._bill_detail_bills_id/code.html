@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+
+<html lang="th"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>รายละเอียดบิล - หารตังค์</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-primary": "#b4c5ff",
+            "tertiary-container": "#007d55",
+            "on-secondary-fixed": "#151c23",
+            "on-tertiary-fixed": "#002113",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed-dim": "#4edea3",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#213145",
+            "primary-fixed-dim": "#b4c5ff",
+            "secondary": "#585f67",
+            "error": "#ba1a1a",
+            "surface-variant": "#d3e4fe",
+            "secondary-fixed": "#dce3ec",
+            "secondary-container": "#dce3ec",
+            "surface-tint": "#0053db",
+            "primary": "#004ac6",
+            "surface-container-low": "#eff4ff",
+            "on-tertiary-container": "#bdffdb",
+            "on-tertiary-fixed-variant": "#005236",
+            "on-primary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "owed-to-you": "#10B981",
+            "on-surface-variant": "#434655",
+            "text-primary": "#0F172A",
+            "secondary-fixed-dim": "#c0c7d0",
+            "inverse-on-surface": "#eaf1ff",
+            "border-subtle": "#E2E8F0",
+            "surface": "#f8f9ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#6ffbbe",
+            "background": "#f8f9ff",
+            "you-owe": "#EF4444",
+            "ocean-blue-light": "#3B82F6",
+            "surface-bright": "#f8f9ff",
+            "primary-fixed": "#dbe1ff",
+            "on-surface": "#0b1c30",
+            "surface-container-high": "#dce9ff",
+            "outline": "#737686",
+            "surface-container-highest": "#d3e4fe",
+            "on-primary-fixed-variant": "#003ea8",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed-variant": "#40484f",
+            "tertiary": "#006242",
+            "surface-card": "#F8FAFC",
+            "surface-dim": "#cbdbf5",
+            "primary-container": "#2563eb",
+            "on-primary-container": "#eeefff",
+            "on-primary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "on-background": "#0b1c30",
+            "on-secondary-container": "#5e656d",
+            "surface-container": "#e5eeff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "display-lg-mobile": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "label-md": [
+              "\"Inter, Noto Sans Thai, sans-serif\""
+            ],
+            "body-md": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "body-lg": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "headline-lg": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "label-lg": [
+              "\"Inter, Noto Sans Thai, sans-serif\""
+            ],
+            "headline-md": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "headline-sm": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "title-md": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "display-lg": [
+              "\"Noto Sans Thai, Inter, sans-serif\""
+            ],
+            "label-sm": [
+              "\"Inter, Noto Sans Thai, sans-serif\""
+            ]
+          },
+          "fontSize": {
+            "display-lg-mobile": [
+              "28px",
+              {
+                "lineHeight": "36px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "label-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "500"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-lg": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-lg": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "700"
+              }
+            ],
+            "label-lg": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-md": [
+              "20px",
+              {
+                "lineHeight": "28px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "18px",
+              {
+                "lineHeight": "26px",
+                "fontWeight": "600"
+              }
+            ],
+            "title-md": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "600"
+              }
+            ],
+            "display-lg": [
+              "36px",
+              {
+                "lineHeight": "44px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "500"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface text-text-primary min-h-screen antialiased">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 w-full bg-surface/95 backdrop-blur-md shadow-[0_4px_12px_rgba(15,23,42,0.04)]">
+<div class="flex justify-between items-center w-full px-4 h-14 max-w-5xl mx-auto">
+<div class="flex items-center gap-2">
+<button aria-label="ย้อนกลับ" class="w-11 h-11 -ml-2 flex items-center justify-center rounded-xl text-text-primary hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all duration-150" onclick="history.back()" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm font-bold tracking-tight text-text-primary">รายละเอียดบิล</h1>
+</div>
+<div class="flex items-center gap-1 -mr-2">
+<button aria-label="แชร์บิล" class="w-11 h-11 flex items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all duration-150" onclick="showToast('คัดลอกลิงก์บิลแล้ว')" type="button">
+<span class="material-symbols-outlined">share</span>
+</button>
+<button aria-label="แก้ไขบิล" class="w-11 h-11 flex items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary active:scale-95 transition-all duration-150" onclick="showToast('เปิดโหมดแก้ไขบิล')" type="button">
+<span class="material-symbols-outlined">edit</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="max-w-5xl mx-auto px-4 py-6 space-y-6 pb-12">
+<!-- Digital Receipt Card -->
+<section class="bg-surface-container-lowest border border-border-subtle rounded-xl shadow-[0_4px_12px_rgba(15,23,42,0.06)] overflow-hidden">
+<!-- Receipt Header -->
+<div class="p-5 pb-6 border-b border-dashed border-border-subtle">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">restaurant</span>
+</div>
+<div>
+<h2 class="font-headline-md text-headline-md text-text-primary">ร้านหมูกระทะติดแอร์</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">14 พ.ค. 2025 • 20:30 น.</p>
+</div>
+</div>
+</div>
+<div class="mt-5 flex flex-wrap items-end justify-between gap-3">
+<div>
+<span class="font-label-md text-label-md text-on-surface-variant block">ยอดรวมทั้งหมด</span>
+<p class="font-display-lg-mobile text-display-lg-mobile text-text-primary tabular-nums mt-0.5">฿1,780</p>
+</div>
+<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-fixed text-primary">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">payments</span>
+<span class="font-label-md text-label-md font-semibold">บอส เป็นคนสำรองจ่าย</span>
+</div>
+</div>
+</div>
+<!-- Itemized List -->
+<div class="p-5 space-y-4">
+<div class="flex items-center justify-between">
+<h3 class="font-label-lg text-label-lg text-on-surface-variant">รายการอาหารและเครื่องดื่ม (3)</h3>
+</div>
+<div class="divide-y divide-border-subtle">
+<!-- Item 1 -->
+<div class="py-3.5 first:pt-1 flex items-center justify-between gap-4">
+<div class="min-w-0 flex-1">
+<p class="font-title-md text-title-md text-text-primary truncate">บุฟเฟต์หมูกระทะ x4</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex -space-x-1.5">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="บอส">บ</span>
+<span class="w-6 h-6 rounded-full bg-tertiary-container text-on-tertiary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="ต้น">ต</span>
+<span class="w-6 h-6 rounded-full bg-ocean-blue-light text-on-primary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="มายด์">ม</span>
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="แพรว">พ</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">หาร 4 คน</span>
+</div>
+</div>
+<div class="text-right shrink-0">
+<p class="font-title-md text-title-md text-text-primary tabular-nums">฿1,196</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant tabular-nums">฿299 / คน</p>
+</div>
+</div>
+<!-- Item 2 -->
+<div class="py-3.5 flex items-center justify-between gap-4">
+<div class="min-w-0 flex-1">
+<p class="font-title-md text-title-md text-text-primary truncate">เนื้อวากิวถาดพิเศษ</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex -space-x-1.5">
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="แพรว">พ</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">แพรว สั่งเพิ่ม</span>
+</div>
+</div>
+<div class="text-right shrink-0">
+<p class="font-title-md text-title-md text-text-primary tabular-nums">฿250</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant tabular-nums">฿250 / คน</p>
+</div>
+</div>
+<!-- Item 3 -->
+<div class="py-3.5 last:pb-1 flex items-center justify-between gap-4">
+<div class="min-w-0 flex-1">
+<p class="font-title-md text-title-md text-text-primary truncate">น้ำอัดลม &amp; น้ำแข็ง</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex -space-x-1.5">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="บอส">บ</span>
+<span class="w-6 h-6 rounded-full bg-tertiary-container text-on-tertiary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="ต้น">ต</span>
+<span class="w-6 h-6 rounded-full bg-ocean-blue-light text-on-primary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="มายด์">ม</span>
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary text-[11px] font-semibold flex items-center justify-center ring-2 ring-surface-container-lowest" title="แพรว">พ</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">หาร 4 คน</span>
+</div>
+</div>
+<div class="text-right shrink-0">
+<p class="font-title-md text-title-md text-text-primary tabular-nums">฿334</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant tabular-nums">฿83.50 / คน</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Member Breakdown Section -->
+<section class="space-y-3">
+<div class="flex items-center justify-between px-1">
+<h3 class="font-headline-sm text-headline-sm text-text-primary">สรุปยอดของแต่ละคนในบิลนี้</h3>
+<span class="font-label-md text-label-md text-on-surface-variant">4 คน</span>
+</div>
+<div class="bg-surface-card border border-border-subtle rounded-xl divide-y divide-border-subtle overflow-hidden">
+<!-- บอส (ผู้จ่าย) -->
+<div class="p-4 flex items-center justify-between gap-3 bg-surface-container-lowest">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-full bg-primary-container text-on-primary font-title-md text-title-md flex items-center justify-center shrink-0">
+              บ
+            </div>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<p class="font-title-md text-title-md text-text-primary truncate">บอส</p>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-semibold">ผู้จ่าย</span>
+</div>
+<p class="font-label-md text-label-md text-owed-to-you mt-0.5">ได้รับคืนสุทธิ ฿1,397.50</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<p class="font-title-md text-title-md text-text-primary tabular-nums">฿382.50</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">ส่วนแบ่งของบอส</p>
+</div>
+</div>
+<!-- ต้น -->
+<div class="p-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-full bg-tertiary-container text-on-tertiary font-title-md text-title-md flex items-center justify-center shrink-0">
+              ต
+            </div>
+<div class="min-w-0">
+<p class="font-title-md text-title-md text-text-primary truncate">ต้น</p>
+<p class="font-label-md text-label-md text-you-owe mt-0.5">ค้างจ่าย บอส</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<p class="font-title-md text-title-md text-you-owe tabular-nums">฿382.50</p>
+</div>
+</div>
+<!-- มายด์ -->
+<div class="p-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-full bg-ocean-blue-light text-on-primary font-title-md text-title-md flex items-center justify-center shrink-0">
+              ม
+            </div>
+<div class="min-w-0">
+<p class="font-title-md text-title-md text-text-primary truncate">มายด์</p>
+<p class="font-label-md text-label-md text-you-owe mt-0.5">ค้างจ่าย บอส</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<p class="font-title-md text-title-md text-you-owe tabular-nums">฿382.50</p>
+</div>
+</div>
+<!-- แพรว -->
+<div class="p-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary font-title-md text-title-md flex items-center justify-center shrink-0">
+              พ
+            </div>
+<div class="min-w-0">
+<p class="font-title-md text-title-md text-text-primary truncate">แพรว</p>
+<p class="font-label-md text-label-md text-you-owe mt-0.5">ค้างจ่าย บอส (รวมเนื้อวากิว)</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<p class="font-title-md text-title-md text-you-owe tabular-nums">฿632.50</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Toast Notification -->
+<div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 translate-y-2" id="toast">
+<div class="bg-inverse-surface text-inverse-on-surface px-4 py-2.5 rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.16)] flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary-fixed-dim">check_circle</span>
+<span class="font-label-lg text-label-lg" id="toast-message"></span>
+</div>
+</div>
+<script>
+    let toastTimer;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-message');
+      toastMsg.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+  </script>
+</body></html>
