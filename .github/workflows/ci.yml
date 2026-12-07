@@ -37,6 +37,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      # `LayoutProps`, `PageProps`, etc. live in generated route types and
+      # next-env.d.ts (gitignored), so they must be generated before tsc.
+      - name: Generate route types
+        run: npx next typegen
+
       - name: Typecheck
         run: npx tsc --noEmit
 
