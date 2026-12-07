@@ -8,9 +8,6 @@ import { Field, TextInput } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
-import { AvatarStack } from "@/components/ui/avatar";
-import { thb } from "@/lib/utils";
-import { groupTotal } from "@/lib/finance";
 
 export function JoinGroupDialog({
   open,
@@ -21,41 +18,41 @@ export function JoinGroupDialog({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const {
-    groups,
-    bills,
-    members,
-    joinGroup,
-  } = useApp();
+  const { joinGroup } = useApp();
 
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
-
-  const normalized = value
-    .trim()
-    .replace(/^.*\/join\//i, "")
-    .replace(/[/?#].*$/, "")
-    .toUpperCase();
-  const preview = groups.find(
-    (group) => group.inviteCode.toUpperCase() === normalized,
-  );
+  const [submitting, setSubmitting] = useState(false);
 
   function close() {
     setValue("");
     setError("");
+    setSubmitting(false);
     onClose();
   }
 
-  function submit() {
-    const groupId = joinGroup(value);
-    if (!groupId) {
-      setError("ไม่พบกลุ่มจากรหัสนี้ ลองตรวจสอบอีกครั้ง");
+  async function submit() {
+    if (submitting) return;
+    if (!value.trim()) {
+      setError("กรอกรหัสกลุ่มหรือลิงก์เชิญก่อนนะ");
       return;
     }
-    const group = groups.find((item) => item.id === groupId);
-    toast(`เข้าร่วมกลุ่ม "${group?.name ?? ""}" แล้ว`, "success");
-    close();
-    router.push(`/groups/${groupId}`);
+
+    setSubmitting(true);
+    try {
+      const groupId = await joinGroup(value);
+      if (!groupId) {
+        setError("ไม่พบกลุ่มจากรหัสนี้ ลองตรวจสอบอีกครั้ง");
+        return;
+      }
+      toast("เข้าร่วมกลุ่มแล้ว", "success");
+      close();
+      router.push(`/groups/${groupId}`);
+    } catch {
+      setError("เข้าร่วมกลุ่มไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -67,12 +64,13 @@ export function JoinGroupDialog({
       description="วางลิงก์เชิญหรือกรอกรหัส 6 ตัวอักษรเพื่อเข้าร่วมกลุ่มกับเพื่อน"
       footer={
         <div className="flex gap-2">
-          <Button variant="secondary" fullWidth onClick={close}>
+          <Button variant="secondary" fullWidth onClick={close} disabled={submitting}>
             ยกเลิก
           </Button>
           <Button
             fullWidth
             onClick={submit}
+            loading={submitting}
             icon={<Icon name="login" size={19} />}
           >
             เข้าร่วมกลุ่ม
@@ -85,65 +83,23 @@ export function JoinGroupDialog({
           label="รหัสกลุ่ม หรือลิงก์เชิญ"
           htmlFor="invite-code"
           error={error}
-          hint="ตัวอย่างรหัสทดลอง: CMX66 (กลุ่มที่คุณยังไม่เป็นสมาชิก)"
+          hint="ตัวอย่างลิงก์: https://.../join/ABCDEF"
         >
-          <div className="flex gap-2">
-            <TextInput
-              id="invite-code"
-              placeholder="CMX66"
-              value={value}
-              autoFocus
-              onChange={(event) => {
-                setValue(event.target.value);
-                if (error) setError("");
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") submit();
-              }}
-              className="uppercase tracking-[0.18em]"
-            />
-            <Button
-              type="button"
-              variant="soft"
-              className="h-12 shrink-0"
-              onClick={() => {
-                setValue("CMX66");
-                setError("");
-              }}
-            >
-              ใช้รหัสตัวอย่าง
-            </Button>
-          </div>
+          <TextInput
+            id="invite-code"
+            placeholder="ABCDEF"
+            value={value}
+            autoFocus
+            onChange={(event) => {
+              setValue(event.target.value);
+              if (error) setError("");
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") submit();
+            }}
+            className="uppercase tracking-[0.18em]"
+          />
         </Field>
-
-        {preview && (
-          <div className="animate-fade-up rounded-2xl border border-primary/25 bg-primary-fixed/40 p-3.5">
-            <p className="mb-2 text-label-sm font-semibold uppercase tracking-wider text-primary">
-              พบกลุ่ม
-            </p>
-            <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-surface-container-lowest text-xl">
-                {preview.emoji}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-title-md font-semibold text-text-primary">
-                  {preview.name}
-                </p>
-                <p className="money text-label-md text-on-surface-variant">
-                  {preview.memberIds.length} คน · ยอดรวม{" "}
-                  {thb(groupTotal(bills, preview.id))}
-                </p>
-              </div>
-              <AvatarStack
-                members={members.filter((member) =>
-                  preview.memberIds.includes(member.id),
-                )}
-                max={3}
-                size="xs"
-              />
-            </div>
-          </div>
-        )}
 
         <div className="rounded-xl bg-surface-card p-3 text-label-md leading-relaxed text-on-surface-variant">
           <div className="flex gap-2">

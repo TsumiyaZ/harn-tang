@@ -101,7 +101,11 @@ export function InviteSheet({
 
         <div className="flex flex-col items-center gap-2">
           <div className="w-52 rounded-2xl border border-border-subtle bg-surface-card p-3">
-            <PromptPayQr payload={inviteLink} className="w-full" />
+            <PromptPayQr
+              payload={inviteLink || `/join/${group.inviteCode}`}
+              label="ลิงก์เชิญเข้ากลุ่ม"
+              className="w-full"
+            />
           </div>
           <p className="text-center text-label-md text-text-muted">
             ให้เพื่อนสแกน QR หรือใช้ลิงก์ด้านล่าง

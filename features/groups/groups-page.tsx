@@ -9,7 +9,6 @@ import { GroupCard } from "./group-card";
 import { CreateGroupDialog } from "./create-group-dialog";
 import { JoinGroupDialog } from "./join-group-dialog";
 import { groupNet, groupTotal } from "@/lib/finance";
-import { cn } from "@/lib/utils";
 
 export function GroupsPage() {
   const {

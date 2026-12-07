@@ -4,6 +4,7 @@ import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Field, MoneyInput, TextInput } from "@/components/ui/form";
@@ -12,7 +13,6 @@ import { MemberChip } from "@/components/ui/member-chip";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { ItemEditor } from "./item-editor";
-import { buildMockReceiptItems } from "@/lib/mock-data";
 import { calculateBill } from "@/lib/finance";
 import type { BillItem, Group, SplitMode } from "@/lib/types";
 import { cn, round2, thb } from "@/lib/utils";
@@ -28,20 +28,18 @@ const billIcons = [
   "local_gas_station",
 ];
 
-const scanSteps = [
-  "กำลังอ่านตัวเลขบนใบเสร็จ",
-  "กำลังแยกรายการอาหารและเครื่องดื่ม",
-  "กำลังจับคู่รายการกับสมาชิกในกลุ่ม",
-];
-
 export function AddBillPage({
   params,
 }: {
   params: Promise<{ groupId: string }>;
 }) {
   const { groupId } = use(params);
-  const { groupById } = useApp();
+  const { groupById, loading } = useApp();
   const group = groupById(groupId);
+
+  if (loading) {
+    return <PageSkeleton label="กำลังเตรียมฟอร์มเพิ่มบิล..." />;
+  }
 
   if (!group) {
     return <MissingGroup />;
@@ -92,13 +90,11 @@ function AddBillForm({ group }: { group: Group }) {
   const [vatPercent, setVatPercent] = useState("7");
   const [servicePercent, setServicePercent] = useState("0");
   const [note, setNote] = useState("");
-  const [source, setSource] = useState<"ai" | "manual">("manual");
-  const [scanning, setScanning] = useState(false);
-  const [scanStep, setScanStep] = useState(0);
-  const [scanDone, setScanDone] = useState(false);
+  const source = "manual" as const;
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<BillItem | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
 
   const itemizedParticipantIds = useMemo(() => {
     const set = new Set<string>();
@@ -164,6 +160,9 @@ function AddBillForm({ group }: { group: Group }) {
       ? calculated.total / mathParticipants.length
       : 0;
 
+  const taxAvailable =
+    splitMode === "itemized" || (splitMode === "equal" && items.length > 0);
+
   function toggleParticipant(id: string) {
     setParticipants((previous) =>
       previous.includes(id)
@@ -205,37 +204,8 @@ function AddBillForm({ group }: { group: Group }) {
     setAmount("");
     setParticipants([...group.memberIds]);
     setExactValues({});
-    setSource("manual");
-    setScanDone(false);
     setErrors({});
     toast("โหมดกรอกเอง: ใส่ยอดรวมแล้วหารเท่ากันได้เลย", "info");
-  }
-
-  async function runScan() {
-    if (scanning) return;
-    setScanning(true);
-    setScanStep(0);
-    setErrors({});
-    setSource("ai");
-
-    const wait = (ms: number) =>
-      new Promise((resolve) => setTimeout(resolve, ms));
-
-    await wait(700);
-    setScanStep(1);
-    await wait(850);
-    setScanStep(2);
-    await wait(850);
-
-    const scanned = buildMockReceiptItems(group.memberIds);
-    setItems(scanned);
-    setSplitMode("itemized");
-    setTitle("มื้ออาหารจากใบเสร็จ");
-    setIcon("restaurant");
-    setParticipants([...group.memberIds]);
-    setScanning(false);
-    setScanDone(true);
-    toast("AI อ่านใบเสร็จแล้ว ตรวจรายการก่อนบันทึกได้เลย", "success");
   }
 
   function openAddItem() {
@@ -264,7 +234,8 @@ function AddBillForm({ group }: { group: Group }) {
     toast(`ลบ "${item.name}" แล้ว`, "info");
   }
 
-  function saveBill() {
+  async function saveBill() {
+    if (submitting) return;
     const nextErrors: Record<string, string> = {};
 
     if (!title.trim()) {
@@ -303,25 +274,32 @@ function AddBillForm({ group }: { group: Group }) {
       return;
     }
 
-    const billId = addBill({
-      groupId: group.id,
-      title,
-      icon,
-      paidById,
-      source,
-      splitMode,
-      participantIds: mathParticipants,
-      items,
-      exactShares,
-      amount: splitMode === "equal" ? Number(amount) || 0 : undefined,
-      vatPercent: taxEnabled ? Number(vatPercent) || 0 : 0,
-      servicePercent: taxEnabled ? Number(servicePercent) || 0 : 0,
-      note: note.trim() || undefined,
-    });
+    setSubmitting(true);
+    try {
+      const billId = await addBill({
+        groupId: group.id,
+        title,
+        icon,
+        paidById,
+        source,
+        splitMode,
+        participantIds: mathParticipants,
+        items,
+        exactShares,
+        amount: splitMode === "equal" ? Number(amount) || 0 : undefined,
+        vatPercent: taxEnabled ? Number(vatPercent) || 0 : 0,
+        servicePercent: taxEnabled ? Number(servicePercent) || 0 : 0,
+        note: note.trim() || undefined,
+      });
 
-    setActiveGroupId(group.id);
-    toast("บันทึกบิลแล้ว ระบบคำนวณยอดให้ทุกคนเรียบร้อย", "success");
-    router.push(`/bills/${billId}`);
+      setActiveGroupId(group.id);
+      toast("บันทึกบิลแล้ว ระบบคำนวณยอดให้ทุกคนเรียบร้อย", "success");
+      router.push(`/bills/${billId}`);
+    } catch {
+      toast("บันทึกบิลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const payerName =
@@ -345,88 +323,23 @@ function AddBillForm({ group }: { group: Group }) {
         <section aria-label="วิธีการเพิ่มบิล" className="grid grid-cols-12 gap-3">
           <button
             type="button"
-            onClick={runScan}
-            disabled={scanning}
-            aria-label="ถ่ายรูปบิลให้ AI อ่านรายการ"
-            className="press col-span-7 flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-gradient px-3 text-label-lg font-semibold text-on-primary shadow-[0_6px_16px_rgba(37,99,235,0.24)] disabled:opacity-70"
+            disabled
+            aria-label="สแกนบิลด้วย AI (ยังไม่เปิดใช้งาน)"
+            title="ฟีเจอร์สแกนบิลด้วย AI จะเปิดใช้งานในภายหลัง"
+            className="press col-span-7 flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-border-subtle bg-surface-container-lowest px-3 text-label-lg font-semibold text-on-surface-variant disabled:opacity-70"
           >
             <Icon name="photo_camera" size={20} />
-            <span className="truncate">
-              {scanning ? "กำลังสแกน..." : "สแกนบิลด้วย AI"}
-            </span>
+            <span className="truncate">สแกนบิล (เร็วๆ นี้)</span>
           </button>
           <button
             type="button"
             onClick={resetManual}
-            className="press col-span-5 flex h-12 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-container-lowest px-2.5 text-label-lg font-semibold text-text-primary hover:bg-surface-card"
+            className="press col-span-5 flex h-12 items-center justify-center gap-1.5 rounded-xl bg-brand-gradient px-2.5 text-label-lg font-semibold text-on-primary shadow-[0_6px_16px_rgba(37,99,235,0.24)]"
           >
             <Icon name="edit_note" size={19} />
             <span className="truncate">กรอกเอง</span>
           </button>
         </section>
-
-        {scanning && (
-          <section
-            aria-live="polite"
-            className="animate-fade-up overflow-hidden rounded-2xl border border-primary/25 bg-primary-fixed/35"
-          >
-            <div className="flex items-center gap-3 border-b border-primary/15 px-4 py-3">
-              <span className="relative grid h-11 w-11 place-items-center rounded-xl bg-surface-container-lowest text-primary shadow-sm">
-                <Icon name="document_scanner" size={22} />
-                <span className="absolute -right-1 -top-1 h-3 w-3 animate-ping rounded-full bg-primary-container" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-label-lg font-semibold text-text-primary">
-                  AI กำลังอ่านใบเสร็จ
-                </p>
-                <p className="text-label-md text-on-surface-variant">
-                  {scanSteps[Math.min(scanStep, scanSteps.length - 1)]}
-                </p>
-              </div>
-            </div>
-            <div className="space-y-2 px-4 py-3">
-              {scanSteps.map((step, index) => {
-                const done = index < scanStep;
-                const active = index === scanStep;
-                return (
-                  <div key={step} className="flex items-center gap-2.5">
-                    <span
-                      className={cn(
-                        "grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold",
-                        done
-                          ? "bg-owed-to-you text-emerald-950"
-                          : active
-                            ? "bg-primary-container text-white"
-                            : "bg-surface-container text-on-surface-variant",
-                      )}
-                    >
-                      {done ? "✓" : index + 1}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-label-md",
-                        active
-                          ? "font-semibold text-primary"
-                          : "text-on-surface-variant",
-                      )}
-                    >
-                      {step}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {scanDone && (
-          <div className="animate-fade-up flex items-center gap-2.5 rounded-xl border border-owed-to-you/25 bg-owed-to-you/10 px-3.5 py-2.5">
-            <Icon name="auto_awesome" size={18} className="text-owed-to-you" filled />
-            <p className="text-label-md font-medium text-text-primary">
-              AI อ่านได้ {items.length} รายการ · ตรวจและแตะเลือกคนหารได้เลย
-            </p>
-          </div>
-        )}
 
         <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
           <Field label="ชื่อบิล" htmlFor="bill-title" error={errors.title}>
@@ -785,24 +698,33 @@ function AddBillForm({ group }: { group: Group }) {
           )}
         </section>
 
-        <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
+        <section
+          className={cn(
+            "space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4",
+            !taxAvailable && "opacity-80",
+          )}
+        >
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-title-md font-semibold text-text-primary">
                 VAT / Service Charge
               </h2>
               <p className="text-label-md text-text-muted">
-                เปิดเมื่อใบเสร็จมีภาษีหรือค่าบริการ
+                {taxAvailable
+                  ? "เปิดเมื่อใบเสร็จมีภาษีหรือค่าบริการ"
+                  : "โหมดนี้ใช้ยอดที่กรอกเป็นยอดสุทธิ — เพิ่มรายการก่อนเพื่อคิด VAT"}
               </p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={taxEnabled}
+              disabled={!taxAvailable}
               onClick={() => setTaxEnabled((value) => !value)}
               className={cn(
                 "relative h-7 w-12 shrink-0 rounded-full transition-colors",
                 taxEnabled ? "bg-primary-container" : "bg-surface-container-high",
+                !taxAvailable && "cursor-not-allowed opacity-50",
               )}
             >
               <span
@@ -896,7 +818,8 @@ function AddBillForm({ group }: { group: Group }) {
             size="lg"
             fullWidth
             onClick={saveBill}
-            disabled={scanning}
+            disabled={submitting}
+            loading={submitting}
             className="max-w-[240px]"
             icon={<Icon name="check_circle" size={19} />}
           >

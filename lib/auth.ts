@@ -18,21 +18,96 @@ export interface Session extends SessionUser {
   exp: number;
 }
 
-export const sessionCookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
-  path: "/",
-  maxAge: SESSION_TTL_SECONDS,
-};
+export interface RequestBase {
+  /** Public origin the browser is actually using, e.g. a Cloudflare Tunnel URL. */
+  origin: string;
+  secure: boolean;
+}
 
-export const oauthCookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
-  path: "/",
-  maxAge: OAUTH_COOKIE_TTL_SECONDS,
-};
+function firstForwardedValue(value: string | null): string | null {
+  if (!value) return null;
+  const first = value.split(",")[0]?.trim();
+  return first || null;
+}
+
+function isLocalHost(host: string): boolean {
+  const name = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
+  return (
+    name === "localhost" ||
+    name === "127.0.0.1" ||
+    name === "0.0.0.0" ||
+    name === "::1"
+  );
+}
+
+/**
+ * Resolve the public base URL from the incoming request.
+ *
+ * Next.js builds `request.url` from the internal host, so behind a reverse
+ * proxy / Cloudflare Tunnel it often points at `http://localhost:3000`.
+ * Reading the forwarded headers first keeps OAuth redirects and cookies on
+ * the domain the browser is actually visiting. `NEXT_PUBLIC_APP_URL` is the
+ * fallback for hosts that do not send `Host`/forwarded headers at all.
+ */
+export function baseUrlFromRequest(request: NextRequest): RequestBase {
+  const forwardedProto = firstForwardedValue(
+    request.headers.get("x-forwarded-proto"),
+  )?.toLowerCase();
+  const host =
+    firstForwardedValue(request.headers.get("x-forwarded-host")) ??
+    firstForwardedValue(request.headers.get("host"));
+
+  if (host) {
+    const protocol =
+      forwardedProto === "http" || forwardedProto === "https"
+        ? forwardedProto
+        : isLocalHost(host)
+          ? "http"
+          : request.nextUrl.protocol === "https:"
+            ? "https"
+            : "http";
+    const origin = `${protocol}://${host}`;
+    return { origin, secure: protocol === "https" };
+  }
+
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    const origin = configured.replace(/\/+$/, "");
+    return { origin, secure: origin.startsWith("https://") };
+  }
+
+  return {
+    origin: request.nextUrl.origin,
+    secure: request.nextUrl.protocol === "https:",
+  };
+}
+
+export function absoluteUrlFromRequest(
+  request: NextRequest,
+  path: string,
+): string {
+  return new URL(path, baseUrlFromRequest(request).origin).toString();
+}
+
+export function sessionCookieOptions(secure: boolean) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure,
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS,
+  };
+}
+
+export function oauthCookieOptions(secure: boolean) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure,
+    path: "/",
+    maxAge: OAUTH_COOKIE_TTL_SECONDS,
+  };
+}
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -247,5 +322,8 @@ export function toSessionUser(
 }
 
 export function redirectUriFromRequest(request: NextRequest): string {
-  return new URL("/api/auth/google/callback", request.url).toString();
+  return new URL(
+    "/api/auth/google/callback",
+    baseUrlFromRequest(request).origin,
+  ).toString();
 }

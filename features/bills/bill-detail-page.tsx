@@ -4,6 +4,7 @@ import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Button, IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -24,9 +25,10 @@ export function BillDetailPage({
   params: Promise<{ billId: string }>;
 }) {
   const { billId } = use(params);
-  const { billById } = useApp();
+  const { billById, loading } = useApp();
   const bill = billById(billId);
 
+  if (loading) return <PageSkeleton label="กำลังเปิดรายละเอียดบิล..." />;
   if (!bill) return <MissingBill />;
   return <BillDetail bill={bill} />;
 }
@@ -125,21 +127,12 @@ function BillDetail({ bill }: { bill: Bill }) {
         title="รายละเอียดบิล"
         backHref={group ? `/groups/${group.id}` : "/groups"}
         actions={
-          <>
-            <IconButton
-              icon={shared ? "check" : "share"}
-              label="แชร์บิล"
-              onClick={shareBill}
-              className={shared ? "text-owed-to-you" : undefined}
-            />
-            <IconButton
-              icon="edit"
-              label="แก้ไขบิล"
-              onClick={() =>
-                toast("เดโม: การแก้ไขบิลจะเปิดใช้เมื่อเชื่อมฐานข้อมูล", "info")
-              }
-            />
-          </>
+          <IconButton
+            icon={shared ? "check" : "share"}
+            label="แชร์บิล"
+            onClick={shareBill}
+            className={shared ? "text-owed-to-you" : undefined}
+          />
         }
       />
 

@@ -17,6 +17,8 @@ interface ModalProps {
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
   className?: string;
+  /** Center the dialog on every screen size instead of a mobile bottom sheet. */
+  centered?: boolean;
 }
 
 const sizeStyles = {
@@ -35,6 +37,7 @@ export function Modal({
   footer,
   size = "md",
   className,
+  centered = false,
 }: ModalProps) {
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -62,7 +65,12 @@ export function Modal({
 
   return createPortal(
     <div
-      className="animate-fade-in fixed inset-0 z-[100] flex items-end justify-center bg-inverse-surface/45 backdrop-blur-[3px] md:items-center md:p-6"
+      className={cn(
+        "animate-fade-in fixed inset-0 z-[100] flex justify-center bg-inverse-surface/45 backdrop-blur-[3px]",
+        centered
+          ? "items-center p-4"
+          : "items-end md:items-center md:p-6",
+      )}
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -72,12 +80,17 @@ export function Modal({
         aria-modal="true"
         role="dialog"
         className={cn(
-          "animate-slide-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-border-subtle bg-surface-container-lowest shadow-float md:animate-scale-in md:rounded-3xl",
+          "relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-border-subtle bg-surface-container-lowest shadow-float",
+          centered
+            ? "animate-scale-in rounded-3xl"
+            : "animate-slide-up rounded-t-[28px] md:animate-scale-in md:rounded-3xl",
           sizeStyles[size],
           className,
         )}
       >
-        <div className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-border-subtle md:hidden" />
+        {!centered && (
+          <div className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-border-subtle md:hidden" />
+        )}
 
         {(title || description) && (
           <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-4 md:px-6 md:pt-6">

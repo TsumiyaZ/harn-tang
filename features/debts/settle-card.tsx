@@ -7,16 +7,9 @@ import { MoneyInput } from "@/components/ui/form";
 import { Icon } from "@/components/ui/icon";
 import { PromptPayQr } from "@/components/ui/promptpay-qr";
 import { useToast } from "@/components/ui/toast";
+import { buildPromptPayPayload } from "@/lib/promptpay";
 import { cn, thb } from "@/lib/utils";
-
-function mockPromptPay(member: Member) {
-  let hash = 7;
-  for (let index = 0; index < member.id.length; index += 1) {
-    hash = (hash * 31 + member.id.charCodeAt(index)) % 100000000;
-  }
-  const digits = String(hash).padStart(8, "0");
-  return `08${digits.slice(0, 1)}-${digits.slice(1, 4)}-${digits.slice(4, 8)}`;
-}
+import type { SettlementSlip } from "@/lib/app-data";
 
 export function SettleCard({
   other,
@@ -29,20 +22,40 @@ export function SettleCard({
   balance: number;
   groupName?: string;
   paymentProfile: PaymentProfile;
-  onSettle: (amount: number) => void;
+  onSettle: (amount: number, slip: SettlementSlip | null) => Promise<void>;
 }) {
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const paying = balance < 0;
   const due = Math.abs(balance);
   const [amount, setAmount] = useState(String(due));
-  const [slip, setSlip] = useState<string | null>(null);
+  const [slip, setSlip] = useState<SettlementSlip | null>(null);
   const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const account = paying ? mockPromptPay(other) : paymentProfile.promptPay;
-  const qrPayload = `${paying ? "PAY" : "RECV"}:${other.id}:${amount || due}:${account}`;
+  const recipient = paying ? other.payment : paymentProfile;
+  const promptPayId = recipient?.promptPay?.trim() ?? "";
+  const account =
+    recipient?.promptPay?.trim() ||
+    recipient?.accountNumber?.trim() ||
+    "";
+  const accountName = paying
+    ? recipient?.accountName?.trim() || other.name
+    : recipient?.accountName?.trim() || "คุณ";
+  const bankName = recipient?.bank?.trim() || "พร้อมเพย์";
+
+  const qrPayload = promptPayId
+    ? buildPromptPayPayload({
+        promptPay: promptPayId,
+        amount: Number(amount) > 0 ? Number(amount) : due,
+      })
+    : null;
 
   async function copyAccount() {
+    if (!account) {
+      toast("เพื่อนยังไม่ได้ตั้งค่าช่องทางรับเงิน", "error");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(account);
       setCopied(true);
@@ -59,11 +72,21 @@ export function SettleCard({
       toast("แนบไฟล์รูปภาพเท่านั้น", "error");
       return;
     }
-    setSlip(file.name);
-    toast("แนบสลิปเรียบร้อยแล้ว");
+    if (file.size > 1_400_000) {
+      toast("ไฟล์ใหญ่เกินไป กรุณาใช้รูปที่เล็กลง (ไม่เกิน 1.4 MB)", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSlip({ name: file.name, dataUrl: String(reader.result) });
+      toast("แนบสลิปเรียบร้อยแล้ว");
+    };
+    reader.onerror = () => toast("อ่านไฟล์สลิปไม่สำเร็จ", "error");
+    reader.readAsDataURL(file);
   }
 
-  function confirm() {
+  async function confirm() {
+    if (saving) return;
     const value = Number(amount);
     if (!(value > 0)) {
       toast("ใส่จำนวนเงินก่อนยืนยัน", "error");
@@ -73,7 +96,12 @@ export function SettleCard({
       toast(`ยอดนี้มากกว่าหนี้ที่ค้างอยู่ (${thb(due)})`, "error");
       return;
     }
-    onSettle(value);
+    setSaving(true);
+    try {
+      await onSettle(value, slip);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -104,11 +132,29 @@ export function SettleCard({
               : "ให้เพื่อนสแกน QR พร้อมเพย์ของคุณ"}
           </span>
         </div>
-        <PromptPayQr payload={qrPayload} className="h-44 w-44" />
-        <p className="text-center text-label-md text-on-surface-variant">
-          ยอดเงินถูกระบุอัตโนมัติใน QR Code แล้ว ·{" "}
-          {paying ? `${other.name} (mock)` : paymentProfile.accountName}
-        </p>
+        {qrPayload ? (
+          <>
+            <PromptPayQr
+              payload={qrPayload}
+              label={`พร้อมเพย์ ${accountName}`}
+              className="h-44 w-44"
+            />
+            <p className="text-center text-label-md text-on-surface-variant">
+              ยอดเงินถูกระบุอัตโนมัติใน QR Code แล้ว · {bankName} · {accountName}
+            </p>
+          </>
+        ) : (
+          <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-border-subtle bg-surface-container-lowest px-4 py-6 text-center">
+            <Icon name="qr_code_2" size={30} className="text-outline" />
+            <p className="text-label-md leading-relaxed text-on-surface-variant">
+              {paying
+                ? `${other.name} ยังไม่ได้ตั้งค่าพร้อมเพย์`
+                : "คุณยังไม่ได้ตั้งค่าพร้อมเพย์"}
+              <br />
+              ใช้เลขบัญชีด้านล่างโอนได้เลย
+            </p>
+          </div>
+        )}
 
         <button
           type="button"
@@ -125,7 +171,11 @@ export function SettleCard({
             size={18}
             className={copied ? "text-owed-to-you" : "text-primary"}
           />
-          {copied ? `คัดลอกแล้ว (${account})` : `คัดลอกเลขบัญชี (${account})`}
+          {copied
+            ? `คัดลอกแล้ว (${account})`
+            : account
+              ? `คัดลอกเลขบัญชี (${account})`
+              : "ยังไม่มีช่องทางรับเงิน"}
         </button>
       </div>
 
@@ -181,7 +231,7 @@ export function SettleCard({
             {slip ? "แนบสลิปเรียบร้อยแล้ว" : "แนบสลิปโอนเงิน"}
           </span>
           <span className="max-w-full truncate text-label-md text-on-surface-variant">
-            {slip ?? "รองรับไฟล์ JPG, PNG (ไม่บังคับ)"}
+            {slip?.name ?? "รองรับไฟล์ JPG, PNG, WEBP (ไม่บังคับ)"}
           </span>
         </label>
       </div>
@@ -190,6 +240,7 @@ export function SettleCard({
         size="lg"
         fullWidth
         onClick={confirm}
+        loading={saving}
         icon={
           <Icon
             name={paying ? "check_circle" : "done_all"}

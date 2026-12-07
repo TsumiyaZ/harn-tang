@@ -3,6 +3,7 @@ import {
   OAUTH_NEXT_COOKIE,
   OAUTH_STATE_COOKIE,
   SESSION_COOKIE,
+  baseUrlFromRequest,
   createSessionToken,
   exchangeGoogleCode,
   isSafeNextPath,
@@ -13,9 +14,9 @@ import {
 } from "@/lib/auth";
 import { syncProfile } from "@/lib/supabase";
 
-function failure(request: NextRequest, reason: string) {
+function failure(origin: string, reason: string) {
   const response = NextResponse.redirect(
-    new URL(`/?error=${encodeURIComponent(reason)}`, request.url),
+    new URL(`/?error=${encodeURIComponent(reason)}`, origin),
   );
   response.cookies.delete(OAUTH_STATE_COOKIE);
   response.cookies.delete(OAUTH_NEXT_COOKIE);
@@ -23,22 +24,23 @@ function failure(request: NextRequest, reason: string) {
 }
 
 export async function GET(request: NextRequest) {
+  const base = baseUrlFromRequest(request);
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
   const state = searchParams.get("state");
   const oauthError = searchParams.get("error");
 
-  if (oauthError) return failure(request, "google_denied");
+  if (oauthError) return failure(base.origin, "google_denied");
 
   const stateCookie = request.cookies.get(OAUTH_STATE_COOKIE)?.value;
   if (!code || !state || !stateCookie || state !== stateCookie) {
-    return failure(request, "invalid_state");
+    return failure(base.origin, "invalid_state");
   }
 
   const clientId = process.env.GOOGLECLIENT_ID;
   const clientSecret = process.env.GOOGLECLIENT_SECRET;
   if (!clientId || !clientSecret) {
-    return failure(request, "not_configured");
+    return failure(base.origin, "not_configured");
   }
 
   try {
@@ -49,13 +51,13 @@ export async function GET(request: NextRequest) {
       redirectUri: redirectUriFromRequest(request),
     });
 
-    if (!tokens.id_token) return failure(request, "invalid_token");
+    if (!tokens.id_token) return failure(base.origin, "invalid_token");
 
     const payload = verifyGoogleIdToken(tokens.id_token, clientId);
-    if (!payload) return failure(request, "invalid_token");
+    if (!payload) return failure(base.origin, "invalid_token");
 
     const user = toSessionUser(payload);
-    if (!user) return failure(request, "invalid_token");
+    if (!user) return failure(base.origin, "invalid_token");
 
     try {
       await syncProfile(user);
@@ -68,13 +70,17 @@ export async function GET(request: NextRequest) {
     const destination = isSafeNextPath(next) ? next : "/groups";
 
     const response = NextResponse.redirect(
-      new URL(destination, request.url),
+      new URL(destination, base.origin),
     );
-    response.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions);
+    response.cookies.set(
+      SESSION_COOKIE,
+      sessionToken,
+      sessionCookieOptions(base.secure),
+    );
     response.cookies.delete(OAUTH_STATE_COOKIE);
     response.cookies.delete(OAUTH_NEXT_COOKIE);
     return response;
   } catch {
-    return failure(request, "exchange_failed");
+    return failure(base.origin, "exchange_failed");
   }
 }

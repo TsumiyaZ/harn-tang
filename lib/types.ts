@@ -14,6 +14,7 @@ export interface Member {
   tone: MemberTone;
   email?: string;
   picture?: string;
+  payment?: PaymentProfile;
 }
 
 export interface Group {
@@ -70,6 +71,7 @@ export interface LedgerEntry {
   amount: number;
   kind: LedgerKind;
   billId?: string;
+  hasSlip?: boolean;
   createdAt: string;
 }
 
@@ -80,6 +82,7 @@ export interface PaymentProfile {
   bankId: string;
   accountNumber: string;
   accountName: string;
+  qrImage?: string;
 }
 
 export interface Profile {
@@ -118,4 +121,14 @@ export interface PairBalance {
   memberId: string;
   /** Positive = they owe you. Negative = you owe them. */
   amount: number;
+}
+
+export interface AppSnapshot {
+  currentUserId: string;
+  profile: Profile;
+  paymentProfile: PaymentProfile;
+  members: Member[];
+  groups: Group[];
+  bills: Bill[];
+  ledger: LedgerEntry[];
 }

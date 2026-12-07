@@ -1,18 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Field, TextInput, inputBase } from "@/components/ui/form";
 import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
-import { bankOptions } from "@/lib/mock-data";
+import { bankOptions } from "@/lib/bank-options";
 import { cn } from "@/lib/utils";
 
 export function ProfilePage() {
@@ -27,7 +27,6 @@ export function ProfilePage() {
     currentUserId,
     updatePaymentProfile,
     updateProfile,
-    resetDemo,
   } = useApp();
 
   const [promptPay, setPromptPay] = useState(paymentProfile.promptPay);
@@ -36,14 +35,21 @@ export function ProfilePage() {
     paymentProfile.accountNumber,
   );
   const [accountName, setAccountName] = useState(paymentProfile.accountName);
+  const [qrImage, setQrImage] = useState(paymentProfile.qrImage ?? "");
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [decodingQr, setDecodingQr] = useState(false);
+  const qrInputRef = useRef<HTMLInputElement>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState(profile.name);
-  const [editEmail, setEditEmail] = useState(profile.email);
   const [notifications, setNotifications] = useState(true);
   const [lineAlerts, setLineAlerts] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const bankLabel =
     bankOptions.find((bank) => bank.id === bankId)?.label ?? bankOptions[0].label;
+
+  const hasPaymentInfo = Boolean(promptPay.trim() || accountNumber.trim());
 
   const totalBills = bills.length;
   const activeGroups = groups.filter((group) =>
@@ -53,38 +59,100 @@ export function ProfilePage() {
     (entry) => entry.kind === "settlement",
   ).length;
 
-  function savePayment(event: FormEvent) {
+  async function savePayment(event: FormEvent) {
     event.preventDefault();
-    if (!promptPay.trim()) {
-      toast("กรอกเบอร์พร้อมเพย์ก่อนนะ", "error");
+    if (savingPayment) return;
+    if (!qrImage && !promptPay.trim() && !accountNumber.trim()) {
+      toast("กรอกพร้อมเพย์ เลขบัญชี หรือเพิ่มรูป QR อย่างน้อยหนึ่งอย่าง", "error");
       return;
     }
-    if (!accountNumber.trim()) {
-      toast("กรอกเลขที่บัญชีก่อนนะ", "error");
-      return;
+    setSavingPayment(true);
+    try {
+      await updatePaymentProfile({
+        method: "bank",
+        promptPay: promptPay.trim(),
+        bank: bankLabel,
+        bankId,
+        accountNumber: accountNumber.trim(),
+        accountName: accountName.trim() || profile.name,
+        qrImage,
+      });
+      setPaymentOpen(false);
+      toast("บันทึกข้อมูลการรับเงินเรียบร้อยแล้ว");
+    } catch {
+      toast("บันทึกข้อมูลการรับเงินไม่สำเร็จ กรุณาลองใหม่", "error");
+    } finally {
+      setSavingPayment(false);
     }
-    updatePaymentProfile({
-      method: "bank",
-      promptPay: promptPay.trim(),
-      bank: bankLabel,
-      bankId,
-      accountNumber: accountNumber.trim(),
-      accountName: accountName.trim() || profile.name,
-    });
-    toast("บันทึกข้อมูลการรับเงินเรียบร้อยแล้ว");
   }
 
-  function saveProfile() {
+  function openPaymentSettings() {
+    setPromptPay(paymentProfile.promptPay);
+    setBankId(paymentProfile.bankId);
+    setAccountNumber(paymentProfile.accountNumber);
+    setAccountName(paymentProfile.accountName);
+    setQrImage(paymentProfile.qrImage ?? "");
+    setPaymentOpen(true);
+  }
+
+  async function handleQrFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast("เลือกไฟล์รูปภาพเท่านั้น", "error");
+      return;
+    }
+    if (file.size > 1_500_000) {
+      toast("รูปใหญ่เกินไป (ไม่เกิน 1.5 MB)", "error");
+      return;
+    }
+
+    setDecodingQr(true);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setQrImage(dataUrl);
+
+      const { decodeQrImage } = await import("@/lib/qr-decode");
+      const result = await decodeQrImage(dataUrl);
+
+      if (!result) {
+        toast("อ่าน QR จากรูปไม่ได้ ลองใช้รูปที่ชัดขึ้น", "error");
+        return;
+      }
+      if (result.promptPay) {
+        setPromptPay(result.promptPay.promptPayId);
+        if (result.promptPay.accountName) {
+          setAccountName(result.promptPay.accountName);
+        }
+        toast("อ่านพร้อมเพย์จาก QR สำเร็จ");
+      } else {
+        toast("พบ QR แต่ไม่ใช่พร้อมเพย์ กรุณากรอกเลขเอง", "info");
+      }
+    } catch {
+      toast("อ่านรูป QR ไม่สำเร็จ กรุณาลองใหม่", "error");
+    } finally {
+      setDecodingQr(false);
+    }
+  }
+
+  async function saveProfile() {
+    if (savingProfile) return;
     if (!editName.trim()) {
       toast("กรอกชื่อที่ใช้แสดงก่อนนะ", "error");
       return;
     }
-    updateProfile({
-      name: editName.trim(),
-      email: editEmail.trim(),
-    });
-    setEditOpen(false);
-    toast("อัปเดตโปรไฟล์แล้ว");
+    setSavingProfile(true);
+    try {
+      await updateProfile({ name: editName.trim() });
+      setEditOpen(false);
+      toast("อัปเดตโปรไฟล์แล้ว");
+    } catch {
+      toast("อัปเดตโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่", "error");
+    } finally {
+      setSavingProfile(false);
+    }
   }
 
   async function logout() {
@@ -98,12 +166,6 @@ export function ProfilePage() {
     router.refresh();
   }
 
-  function reset() {
-    resetDemo();
-    toast("รีเซ็ตข้อมูลตัวอย่างแล้ว", "info");
-    router.push("/groups");
-  }
-
   return (
     <AppShell>
       <AppHeader
@@ -113,195 +175,164 @@ export function ProfilePage() {
         showNotifications
       />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 pb-8 pt-5 md:pt-7">
-        <section className="flex flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-card p-4 sm:flex-row sm:items-center md:p-6">
-          <div className="relative shrink-0">
-            <Avatar
-              name={profile.name}
-              tone={profile.tone}
-              src={profile.avatarUrl}
-              size="2xl"
+      <main className="mx-auto w-full max-w-5xl space-y-4 px-4 pb-8 pt-4 md:space-y-6 md:pt-7">
+        <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 md:p-6">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="relative shrink-0">
+              <Avatar
+                name={profile.name}
+                tone={profile.tone}
+                src={profile.avatarUrl}
+                size="2xl"
+              />
+              <span className="absolute bottom-0 right-0 grid h-6 w-6 place-items-center rounded-full border-2 border-surface-container-lowest bg-owed-to-you text-emerald-950">
+                <Icon name="check" size={13} />
+              </span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 className="truncate text-headline-sm font-bold text-text-primary sm:text-headline-md">
+                  {profile.name}
+                </h1>
+                <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-label-sm font-semibold text-primary">
+                  ยืนยันตัวตนแล้ว
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-body-md text-on-surface-variant">
+                {profile.email}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <span className="rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
+                  {activeGroups} กลุ่ม
+                </span>
+                <span className="rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
+                  {totalBills} บิล
+                </span>
+                <span className="rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
+                  เคลียร์แล้ว {settledCount} ครั้ง
+                </span>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="hidden shrink-0 sm:inline-flex"
+              onClick={() => {
+                setEditName(profile.name);
+                setEditOpen(true);
+              }}
+              icon={<Icon name="edit" size={17} />}
+            >
+              แก้ไขโปรไฟล์
+            </Button>
+            <IconButton
+              icon="edit"
+              label="แก้ไขโปรไฟล์"
+              variant="secondary"
+              className="shrink-0 sm:hidden"
+              onClick={() => {
+                setEditName(profile.name);
+                setEditOpen(true);
+              }}
             />
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-surface-container-lowest bg-owed-to-you text-emerald-950">
-              <Icon name="check" size={13} />
-            </span>
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-headline-md font-bold text-text-primary">
-                {profile.name}
-              </h1>
-              <span className="rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-primary">
-                ยืนยันตัวตนแล้ว
-              </span>
-            </div>
-            <p className="mt-0.5 truncate text-body-md text-on-surface-variant">
-              {profile.email}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-lg bg-surface-container-lowest px-2.5 py-1 text-label-md text-on-surface-variant">
-                {activeGroups} กลุ่ม
-              </span>
-              <span className="rounded-lg bg-surface-container-lowest px-2.5 py-1 text-label-md text-on-surface-variant">
-                {totalBills} บิล
-              </span>
-              <span className="rounded-lg bg-surface-container-lowest px-2.5 py-1 text-label-md text-on-surface-variant">
-                เคลียร์แล้ว {settledCount} ครั้ง
-              </span>
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setEditName(profile.name);
-              setEditEmail(profile.email);
-              setEditOpen(true);
-            }}
-            icon={<Icon name="edit" size={17} />}
-          >
-            แก้ไขโปรไฟล์
-          </Button>
         </section>
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <section className="lg:col-span-5">
-            <div className="relative overflow-hidden rounded-2xl bg-brand-gradient p-5 text-on-primary shadow-[0_14px_34px_rgba(37,99,235,0.25)] md:p-6">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-on-primary/10" />
-              <div className="pointer-events-none absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-on-primary/10" />
-              <div className="relative z-10 space-y-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-label-sm text-on-primary/80">
-                      ช่องทางรับเงินโอน (PromptPay / บัญชีธนาคาร)
-                    </p>
-                    <p className="mt-1 text-title-md font-bold">{bankLabel}</p>
-                  </div>
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-on-primary/15">
-                    <Icon name="qr_code_2" size={22} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 border-t border-on-primary/20 pt-2">
-                  <div>
-                    <p className="text-label-sm text-on-primary/75">
-                      พร้อมเพย์ (PromptPay)
-                    </p>
-                    <p className="money mt-0.5 text-label-lg font-bold">
-                      {promptPay || "-"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-label-sm text-on-primary/75">
-                      เลขที่บัญชี
-                    </p>
-                    <p className="money mt-0.5 text-label-lg font-bold">
-                      {accountNumber || "-"}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-label-sm text-on-primary/80">
-                    ชื่อบัญชี: {accountName || profile.name}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-on-primary/15 px-2.5 py-1 text-label-sm">
-                    <Icon name="verified" size={14} />
-                    พร้อมรับโอน
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
-              <p className="text-label-lg font-semibold text-text-primary">
-                ทำไมต้องตั้งช่องทางรับเงิน?
-              </p>
-              <p className="text-body-md leading-relaxed text-on-surface-variant">
-                เมื่อเพื่อนกดเคลียร์ยอด ระบบจะสร้าง PromptPay QR
-                พร้อมจำนวนเงินให้อัตโนมัติ ลดการพิมพ์ผิดและโอนผิดคน
-              </p>
-              <div className="flex items-center gap-1.5 pt-1 text-label-md text-owed-to-you">
-                <Icon name="lock" size={15} />
-                ข้อมูลบัญชีแสดงเฉพาะเพื่อนที่มียอดหนี้กับคุณ
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 md:p-6 lg:col-span-7">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-headline-sm text-text-primary">
-                  ตั้งค่าการรับเงิน
-                </h2>
-                <p className="text-body-md text-on-surface-variant">
-                  ใช้สำหรับสร้าง QR ตอนเพื่อนโอนคืน
+        <section className="relative overflow-hidden rounded-2xl bg-brand-gradient p-4 text-on-primary shadow-[0_14px_34px_rgba(37,99,235,0.25)] md:p-5">
+          <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-on-primary/10" />
+          <div className="pointer-events-none absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-on-primary/10" />
+          <div className="relative z-10">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-label-sm text-on-primary/80">
+                  ช่องทางรับเงินโอน
+                </p>
+                <p className="mt-0.5 truncate text-title-md font-bold">
+                  {bankLabel}
                 </p>
               </div>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-fixed text-primary">
-                <Icon name="account_balance" size={20} />
+              <button
+                type="button"
+                onClick={openPaymentSettings}
+                className="press inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-on-primary/25 bg-on-primary/15 px-2.5 text-label-sm font-semibold text-on-primary transition-colors hover:bg-on-primary/25"
+              >
+                <Icon name="settings" size={14} />
+                ตั้งค่า
+              </button>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-on-primary/20 pt-2.5">
+              <div>
+                <p className="text-label-sm text-on-primary/75">
+                  พร้อมเพย์ (PromptPay)
+                </p>
+                <p className="money mt-0.5 truncate text-label-lg font-bold">
+                  {promptPay || "-"}
+                </p>
+              </div>
+              <div>
+                <p className="text-label-sm text-on-primary/75">เลขที่บัญชี</p>
+                <p className="money mt-0.5 truncate text-label-lg font-bold">
+                  {accountNumber || "-"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+              <span className="min-w-0 truncate text-label-sm text-on-primary/80">
+                ชื่อบัญชี: {accountName || profile.name}
+              </span>
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-label-sm",
+                  hasPaymentInfo
+                    ? "bg-on-primary/15"
+                    : "border border-amber-200/50 bg-amber-200/20 text-amber-50",
+                )}
+              >
+                <Icon
+                  name={hasPaymentInfo ? "verified" : "error"}
+                  size={13}
+                />
+                {hasPaymentInfo ? "พร้อมรับโอน" : "ยังไม่ตั้งค่า"}
               </span>
             </div>
 
-            <form onSubmit={savePayment} className="space-y-4">
-              <Field
-                label="เบอร์พร้อมเพย์ / เลขบัตรประชาชน"
-                htmlFor="promptpay-input"
-              >
-                <TextInput
-                  id="promptpay-input"
-                  inputMode="tel"
-                  placeholder="08X-XXX-XXXX"
-                  value={promptPay}
-                  onChange={(event) => setPromptPay(event.target.value)}
-                  className="money"
+            <button
+              type="button"
+              onClick={openPaymentSettings}
+              className="press mt-3 flex h-12 w-full items-center gap-2.5 rounded-xl border border-on-primary/20 bg-on-primary/10 px-3 text-left transition-colors hover:bg-on-primary/15"
+            >
+              {qrImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={qrImage}
+                  alt="QR รับเงิน"
+                  className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-0.5"
                 />
-              </Field>
-
-              <Field label="ธนาคาร" htmlFor="bank-select">
-                <select
-                  id="bank-select"
-                  value={bankId}
-                  onChange={(event) => setBankId(event.target.value)}
-                  className={cn(inputBase, "appearance-none")}
-                >
-                  {bankOptions.map((bank) => (
-                    <option key={bank.id} value={bank.id}>
-                      {bank.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-
-              <Field label="เลขที่บัญชี" htmlFor="account-input">
-                <TextInput
-                  id="account-input"
-                  inputMode="numeric"
-                  placeholder="XXX-X-XXXXX-X"
-                  value={accountNumber}
-                  onChange={(event) => setAccountNumber(event.target.value)}
-                  className="money"
-                />
-              </Field>
-
-              <Field label="ชื่อบัญชี" htmlFor="account-name">
-                <TextInput
-                  id="account-name"
-                  placeholder="ชื่อ-นามสกุลตามบัญชี"
-                  value={accountName}
-                  onChange={(event) => setAccountName(event.target.value)}
-                />
-              </Field>
-
-              <Button
-                type="submit"
-                size="lg"
-                fullWidth
-                icon={<Icon name="save" size={19} />}
-              >
-                บันทึกข้อมูล
-              </Button>
-            </form>
-          </section>
-        </div>
+              ) : (
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-on-primary/15">
+                  <Icon name="qr_code_2" size={17} />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-label-md font-semibold">
+                  {qrImage ? "มีรูป QR รับเงินแล้ว" : "เพิ่มรูป QR รับเงิน"}
+                </span>
+                <span className="block truncate text-[11px] leading-tight text-on-primary/70">
+                  {qrImage
+                    ? "แตะเพื่อเปลี่ยนหรือลบรูป"
+                    : "อ่านเลขพร้อมเพย์จากรูปให้อัตโนมัติ"}
+                </span>
+              </span>
+              <Icon
+                name="chevron_right"
+                size={18}
+                className="shrink-0 opacity-70"
+              />
+            </button>
+          </div>
+        </section>
 
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
@@ -322,7 +353,7 @@ export function ProfilePage() {
               <ToggleRow
                 icon="chat"
                 title="เตือนผ่าน LINE"
-                description="ส่งสรุปยอดหนี้ทุกวันศุกร์ (mock)"
+                description="ส่งสรุปยอดหนี้ทุกวันศุกร์ (กำลังจะเปิดใช้)"
                 checked={lineAlerts}
                 onChange={() => {
                   setLineAlerts((value) => !value);
@@ -334,7 +365,7 @@ export function ProfilePage() {
 
           <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
             <h2 className="text-title-md font-semibold text-text-primary">
-              การตั้งค่า & ข้อมูลเดโม
+              การตั้งค่าบัญชี
             </h2>
             <div className="mt-2 divide-y divide-border-subtle">
               <div className="flex items-center gap-3 py-3">
@@ -354,25 +385,6 @@ export function ProfilePage() {
                   className="h-9 min-h-9 gap-1.5 border border-border-subtle bg-surface-card px-2.5 text-label-md"
                 />
               </div>
-
-              <button
-                type="button"
-                onClick={reset}
-                className="press flex w-full items-center gap-3 py-3 text-left"
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-fixed text-primary">
-                  <Icon name="restart_alt" size={18} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-label-lg font-semibold text-text-primary">
-                    รีเซ็ตข้อมูลตัวอย่าง
-                  </span>
-                  <span className="block text-label-md text-text-muted">
-                    กลับไปใช้กลุ่ม บิล และยอดหนี้เริ่มต้น
-                  </span>
-                </span>
-                <Icon name="chevron_right" size={18} className="text-outline" />
-              </button>
 
               <button
                 type="button"
@@ -397,7 +409,7 @@ export function ProfilePage() {
         </section>
 
         <p className="pb-2 text-center text-label-md text-text-muted">
-          หารตังค์ เวอร์ชันเดโม 0.1 · ยังไม่เชื่อมต่อฐานข้อมูล
+          หารตังค์ เวอร์ชัน 1.0 · ข้อมูลซิงก์กับ Supabase
         </p>
       </main>
 
@@ -414,10 +426,16 @@ export function ProfilePage() {
               variant="secondary"
               fullWidth
               onClick={() => setEditOpen(false)}
+              disabled={savingProfile}
             >
               ยกเลิก
             </Button>
-            <Button fullWidth onClick={saveProfile}>
+            <Button
+              fullWidth
+              onClick={saveProfile}
+              loading={savingProfile}
+              disabled={savingProfile}
+            >
               บันทึก
             </Button>
           </div>
@@ -432,18 +450,177 @@ export function ProfilePage() {
               onChange={(event) => setEditName(event.target.value)}
             />
           </Field>
-          <Field label="อีเมล" htmlFor="profile-email">
+          <Field
+            label="อีเมล"
+            htmlFor="profile-email"
+            hint="อีเมลผูกกับบัญชี Google จึงแก้ไขที่นี่ไม่ได้"
+          >
             <TextInput
               id="profile-email"
               type="email"
-              value={editEmail}
-              onChange={(event) => setEditEmail(event.target.value)}
+              value={profile.email}
+              readOnly
+              disabled
             />
           </Field>
         </div>
       </Modal>
+
+      <Modal
+        open={paymentOpen}
+        onClose={() => setPaymentOpen(false)}
+        size="lg"
+        centered
+        eyebrow="การรับเงิน"
+        title="ตั้งค่าการรับเงิน"
+        description="ใช้สำหรับสร้าง QR ตอนเพื่อนโอนคืน"
+        footer={
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setPaymentOpen(false)}
+              disabled={savingPayment}
+            >
+              ยกเลิก
+            </Button>
+            <Button
+              type="submit"
+              form="payment-form"
+              fullWidth
+              loading={savingPayment}
+              disabled={savingPayment || decodingQr}
+              icon={<Icon name="save" size={18} />}
+            >
+              บันทึกข้อมูล
+            </Button>
+          </div>
+        }
+      >
+        <form id="payment-form" onSubmit={savePayment} className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-label-lg font-semibold text-text-primary">
+                รูป QR รับเงิน
+              </p>
+              {qrImage && (
+                <button
+                  type="button"
+                  onClick={() => setQrImage("")}
+                  className="press rounded-lg px-2 py-1 text-label-sm font-semibold text-you-owe transition-colors hover:bg-you-owe/10"
+                >
+                  ลบรูป
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => qrInputRef.current?.click()}
+              disabled={decodingQr}
+              className="press flex min-h-16 w-full items-center gap-3 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/50 px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/30 disabled:opacity-60"
+            >
+              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border-subtle bg-white text-primary">
+                {qrImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={qrImage}
+                    alt="QR รับเงิน"
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <Icon name="qr_code_2" size={24} />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-label-md font-semibold text-text-primary">
+                  {decodingQr
+                    ? "กำลังอ่าน QR..."
+                    : qrImage
+                      ? "แตะเพื่อเปลี่ยนรูป QR"
+                      : "แตะเพื่ออัปโหลดรูป QR"}
+                </span>
+                <span className="block text-label-sm leading-relaxed text-text-muted">
+                  ระบบจะอ่านเลขพร้อมเพย์ให้อัตโนมัติ
+                </span>
+              </span>
+              <Icon
+                name={decodingQr ? "hourglass_top" : "upload"}
+                size={18}
+                className="shrink-0 text-text-muted"
+              />
+            </button>
+
+            <input
+              ref={qrInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={handleQrFile}
+            />
+          </div>
+
+          <Field
+            label="เบอร์พร้อมเพย์ / เลขบัตรประชาชน"
+            htmlFor="promptpay-input"
+          >
+            <TextInput
+              id="promptpay-input"
+              inputMode="tel"
+              placeholder="08X-XXX-XXXX"
+              value={promptPay}
+              onChange={(event) => setPromptPay(event.target.value)}
+              className="money"
+            />
+          </Field>
+
+          <Field label="ธนาคาร" htmlFor="bank-select">
+            <select
+              id="bank-select"
+              value={bankId}
+              onChange={(event) => setBankId(event.target.value)}
+              className={cn(inputBase, "appearance-none")}
+            >
+              {bankOptions.map((bank) => (
+                <option key={bank.id} value={bank.id}>
+                  {bank.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="เลขที่บัญชี" htmlFor="account-input">
+            <TextInput
+              id="account-input"
+              inputMode="numeric"
+              placeholder="XXX-X-XXXXX-X"
+              value={accountNumber}
+              onChange={(event) => setAccountNumber(event.target.value)}
+              className="money"
+            />
+          </Field>
+
+          <Field label="ชื่อบัญชี" htmlFor="account-name">
+            <TextInput
+              id="account-name"
+              placeholder="ชื่อ-นามสกุลตามบัญชี"
+              value={accountName}
+              onChange={(event) => setAccountName(event.target.value)}
+            />
+          </Field>
+        </form>
+      </Modal>
     </AppShell>
   );
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("file_read_failed"));
+    reader.readAsDataURL(file);
+  });
 }
 
 function ToggleRow({

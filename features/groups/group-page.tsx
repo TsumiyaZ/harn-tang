@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export function GroupPage({
     bills,
     ledger,
     members,
+    loading,
     setDebtFilter,
     setActiveGroupId,
     joinGroup,
@@ -43,6 +45,10 @@ export function GroupPage({
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const group = groupById(groupId);
+
+  if (loading) {
+    return <PageSkeleton label="กำลังเปิดกลุ่ม..." />;
+  }
 
   if (!group) {
     return (
@@ -70,11 +76,12 @@ export function GroupPage({
       <GroupJoinGate
         group={group}
         memberCount={group.memberIds.length}
-        onJoin={() => {
-          const joinedId = joinGroup(group.inviteCode);
+        onJoin={async () => {
+          const joinedId = await joinGroup(group.inviteCode);
           if (joinedId) {
             setActiveGroupId(joinedId);
           }
+          return Boolean(joinedId);
         }}
       />
     );
@@ -197,7 +204,7 @@ export function GroupPage({
                 ยังไม่มีบิลในกลุ่มนี้
               </h3>
               <p className="mt-1 text-body-md text-on-surface-variant">
-                เริ่มจากถ่ายรูปบิลให้ AI อ่าน หรือกรอกรายการเอง
+                เริ่มจากกรอกยอดหรือเพิ่มรายการ แล้วหารกับเพื่อนในกลุ่ม
               </p>
               <Link
                 href={`/groups/${group.id}/add-bill`}
@@ -286,8 +293,8 @@ export function GroupPage({
             href={`/groups/${group.id}/add-bill`}
             className="press flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-4 text-label-lg font-semibold text-on-primary shadow-hero transition-all hover:brightness-[1.03] sm:px-5"
           >
-            <Icon name="add_a_photo" size={20} />
-            <span>ถ่ายบิล / เพิ่มหนี้</span>
+            <Icon name="add_card" size={20} />
+            <span>เพิ่มบิล / ค่าใช้จ่าย</span>
           </Link>
         </div>
       </div>
@@ -309,19 +316,27 @@ function GroupJoinGate({
 }: {
   group: { id: string; name: string; emoji: string; location?: string; inviteCode: string };
   memberCount: number;
-  onJoin: () => void;
+  onJoin: () => Promise<boolean>;
 }) {
   const router = useRouter();
   const toast = useToast();
   const [joining, setJoining] = useState(false);
 
-  function join() {
+  async function join() {
     if (joining) return;
     setJoining(true);
-    setTimeout(() => {
-      onJoin();
-      toast(`เข้าร่วมกลุ่ม "${group.name}" แล้ว`, "success");
-    }, 550);
+    try {
+      const joined = await onJoin();
+      if (joined) {
+        toast(`เข้าร่วมกลุ่ม "${group.name}" แล้ว`, "success");
+      } else {
+        toast("เข้าร่วมกลุ่มไม่สำเร็จ กรุณาลองใหม่", "error");
+      }
+    } catch {
+      toast("เข้าร่วมกลุ่มไม่สำเร็จ กรุณาลองใหม่", "error");
+    } finally {
+      setJoining(false);
+    }
   }
 
   return (

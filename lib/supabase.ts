@@ -1,12 +1,13 @@
 import type { SessionUser } from "@/lib/auth";
 
-interface SupabaseRpcConfig {
+export interface SupabaseRpcConfig {
   url: string;
   key: string;
   token: string;
 }
 
-function getConfig(): SupabaseRpcConfig | null {
+/** Server-only Supabase configuration (publishable key + shared RPC token). */
+export function getSupabaseConfig(): SupabaseRpcConfig | null {
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.SUPABASE_ANON_KEY;
   const token = process.env.PROFILE_SYNC_TOKEN;
@@ -15,14 +16,14 @@ function getConfig(): SupabaseRpcConfig | null {
 }
 
 export function isProfileStoreConfigured(): boolean {
-  return getConfig() !== null;
+  return getSupabaseConfig() !== null;
 }
 
-async function callRpc<T>(
+export async function callRpc<T>(
   name: string,
   body: Record<string, unknown>,
 ): Promise<T | null> {
-  const config = getConfig();
+  const config = getSupabaseConfig();
   if (!config) return null;
 
   const response = await fetch(`${config.url}/rest/v1/rpc/${name}`, {
@@ -37,7 +38,10 @@ async function callRpc<T>(
   });
 
   if (!response.ok) {
-    throw new Error(`Supabase RPC ${name} failed (${response.status})`);
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `Supabase RPC ${name} failed (${response.status})${detail ? `: ${detail}` : ""}`,
+    );
   }
 
   const text = await response.text();
@@ -46,7 +50,7 @@ async function callRpc<T>(
 
 /** Upsert the signed-in Google user into Supabase (profiles table). */
 export async function syncProfile(user: SessionUser): Promise<void> {
-  const config = getConfig();
+  const config = getSupabaseConfig();
   if (!config) return;
 
   await callRpc("sync_google_profile", {
@@ -75,7 +79,7 @@ interface ProfileRow {
 export async function fetchStoredProfile(
   id: string,
 ): Promise<StoredProfile | null> {
-  const config = getConfig();
+  const config = getSupabaseConfig();
   if (!config) return null;
 
   const result = await callRpc<ProfileRow[] | ProfileRow>(

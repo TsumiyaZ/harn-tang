@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { SettleCard } from "./settle-card";
+import type { SettlementSlip } from "@/lib/app-data";
 import {
   debtSummary,
   pairBalances,
@@ -59,20 +60,25 @@ export function DebtsPage() {
     });
   }
 
-  function handleSettle(amount: number) {
+  async function handleSettle(amount: number, slip: SettlementSlip | null) {
     if (!activePair) return;
-    const settled = settleUp(activePair.memberId, amount);
-    if (settled <= 0.004) {
-      toast("ไม่มียอดให้เคลียร์ในกลุ่มนี้แล้ว", "info");
-      return;
-    }
+    const pair = activePair;
     const name = activeMember?.name ?? "เพื่อน";
-    toast(
-      activePair.amount < 0
-        ? `บันทึกการจ่าย ${thb(settled)} ให้ ${name} แล้ว`
-        : `บันทึกว่าได้รับ ${thb(settled)} จาก ${name} แล้ว`,
-      "success",
-    );
+    try {
+      const settled = await settleUp(pair.memberId, amount, slip);
+      if (settled <= 0.004) {
+        toast("ไม่มียอดให้เคลียร์ในกลุ่มนี้แล้ว", "info");
+        return;
+      }
+      toast(
+        pair.amount < 0
+          ? `บันทึกการจ่าย ${thb(settled)} ให้ ${name} แล้ว`
+          : `บันทึกว่าได้รับ ${thb(settled)} จาก ${name} แล้ว`,
+        "success",
+      );
+    } catch {
+      toast("บันทึกการชำระหนี้ไม่สำเร็จ กรุณาลองใหม่", "error");
+    }
   }
 
   return (
@@ -308,7 +314,7 @@ export function DebtsPage() {
           {history.length === 0 ? (
             <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest px-4 py-6 text-center">
               <p className="text-body-md text-on-surface-variant">
-                ยังไม่มีประวัติการโอนในเดโมนี้ — ลองเคลียร์ยอดด้านบนดู
+                ยังไม่มีประวัติการโอน — ลองเคลียร์ยอดด้านบนดู
               </p>
             </div>
           ) : (
@@ -347,6 +353,12 @@ export function DebtsPage() {
                           {groups.find((group) => group.id === entry.groupId)?.name ??
                             "กลุ่ม"}
                         </p>
+                        {entry.hasSlip && (
+                          <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-owed-to-you/10 px-1.5 py-0.5 text-[11px] font-medium text-owed-to-you">
+                            <Icon name="receipt_long" size={12} />
+                            แนบสลิปแล้ว
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span className="money shrink-0 text-label-lg font-semibold text-text-primary">

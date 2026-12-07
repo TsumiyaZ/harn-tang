@@ -6,7 +6,6 @@ import { useApp } from "@/components/providers/app-provider";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
-import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -22,20 +21,18 @@ export function CreateGroupDialog({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { members, currentUserId, createGroup } = useApp();
+  const { createGroup } = useApp();
 
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("🎉");
-  const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
-
-  const candidates = members.filter((member) => member.id !== currentUserId);
+  const [submitting, setSubmitting] = useState(false);
 
   function reset() {
     setName("");
     setEmoji("🎉");
-    setSelected([]);
     setError("");
+    setSubmitting(false);
   }
 
   function close() {
@@ -43,23 +40,23 @@ export function CreateGroupDialog({
     onClose();
   }
 
-  function toggleMember(id: string) {
-    setSelected((previous) =>
-      previous.includes(id)
-        ? previous.filter((value) => value !== id)
-        : [...previous, id],
-    );
-  }
-
-  function submit() {
+  async function submit() {
+    if (submitting) return;
     if (!name.trim()) {
       setError("ตั้งชื่อกลุ่มก่อนนะ");
       return;
     }
-    const id = createGroup({ name, emoji, memberIds: selected });
-    toast(`สร้างกลุ่ม "${name.trim()}" แล้ว`, "success");
-    close();
-    router.push(`/groups/${id}`);
+
+    setSubmitting(true);
+    try {
+      const id = await createGroup({ name: name.trim(), emoji });
+      toast(`สร้างกลุ่ม "${name.trim()}" แล้ว`, "success");
+      close();
+      router.push(`/groups/${id}`);
+    } catch {
+      toast("สร้างกลุ่มไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -68,15 +65,16 @@ export function CreateGroupDialog({
       onClose={close}
       eyebrow="กลุ่มใหม่"
       title="สร้างกลุ่มหารตังค์"
-      description="ตั้งชื่อกลุ่ม เลือกอิโมจิ แล้วชวนเพื่อนเข้าร่วมได้ทันที"
+      description="ตั้งชื่อกลุ่มและเลือกอิโมจิ แล้วคัดลอกลิงก์เชิญให้เพื่อนเข้าร่วมได้ทันที"
       footer={
         <div className="flex gap-2">
-          <Button variant="secondary" fullWidth onClick={close}>
+          <Button variant="secondary" fullWidth onClick={close} disabled={submitting}>
             ยกเลิก
           </Button>
           <Button
             fullWidth
             onClick={submit}
+            loading={submitting}
             icon={<Icon name="group_add" size={19} />}
           >
             สร้างกลุ่ม
@@ -125,46 +123,11 @@ export function CreateGroupDialog({
           </div>
         </div>
 
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <p className="text-label-lg font-semibold text-text-primary">
-              ชวนเพื่อนเข้ากลุ่ม
-            </p>
-            <span className="text-label-md text-text-muted">
-              เลือกแล้ว {selected.length} คน
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {candidates.map((member) => {
-              const active = selected.includes(member.id);
-              return (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() => toggleMember(member.id)}
-                  className={cn(
-                    "press flex items-center gap-2 rounded-xl border p-2 text-left transition-all",
-                    active
-                      ? "border-primary-container bg-primary-fixed/70"
-                      : "border-border-subtle bg-surface-container-lowest hover:bg-surface-card",
-                  )}
-                >
-                  <Avatar member={member} size="sm" />
-                  <span className="min-w-0 flex-1 truncate text-label-md font-semibold text-text-primary">
-                    {member.name}
-                  </span>
-                  <Icon
-                    name={active ? "check_circle" : "add_circle"}
-                    size={18}
-                    filled={active}
-                    className={active ? "text-primary" : "text-outline"}
-                  />
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-label-md text-text-muted">
-            หลังสร้างกลุ่มแล้ว ยังคัดลอกลิงก์/รหัสกลุ่มไปชวนเพิ่มได้อีก
+        <div className="flex items-start gap-2 rounded-xl bg-surface-card px-3.5 py-3 text-label-md text-on-surface-variant">
+          <Icon name="info" size={16} className="mt-0.5 shrink-0 text-primary" />
+          <p>
+            หลังสร้างกลุ่ม ระบบจะออกทั้งลิงก์เชิญและรหัสกลุ่มให้อัตโนมัติ
+            เพื่อนที่เข้าสู่ระบบด้วย Google จะกดเข้าร่วมได้ทันที
           </p>
         </div>
       </div>

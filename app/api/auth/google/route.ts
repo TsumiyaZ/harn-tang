@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import {
   OAUTH_NEXT_COOKIE,
   OAUTH_STATE_COOKIE,
+  baseUrlFromRequest,
   buildGoogleAuthUrl,
   createOAuthState,
   isSafeNextPath,
@@ -11,10 +12,11 @@ import {
 
 export async function GET(request: NextRequest) {
   const clientId = process.env.GOOGLECLIENT_ID;
+  const base = baseUrlFromRequest(request);
 
   if (!clientId) {
     return NextResponse.redirect(
-      new URL("/?error=not_configured", request.url),
+      new URL("/?error=not_configured", base.origin),
     );
   }
 
@@ -27,11 +29,19 @@ export async function GET(request: NextRequest) {
     }),
   );
 
-  response.cookies.set(OAUTH_STATE_COOKIE, state, oauthCookieOptions);
+  response.cookies.set(
+    OAUTH_STATE_COOKIE,
+    state,
+    oauthCookieOptions(base.secure),
+  );
 
   const next = request.nextUrl.searchParams.get("next");
   if (isSafeNextPath(next)) {
-    response.cookies.set(OAUTH_NEXT_COOKIE, next, oauthCookieOptions);
+    response.cookies.set(
+      OAUTH_NEXT_COOKIE,
+      next,
+      oauthCookieOptions(base.secure),
+    );
   }
 
   return response;

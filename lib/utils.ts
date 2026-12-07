@@ -1,3 +1,5 @@
+import type { MemberTone } from "./types";
+
 export function cn(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
 }
@@ -59,6 +61,25 @@ export function initialsOf(name: string) {
 
 export function round2(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+const MEMBER_TONES: MemberTone[] = [
+  "blue",
+  "green",
+  "amber",
+  "rose",
+  "violet",
+  "slate",
+  "teal",
+];
+
+/** Deterministic avatar tone for a member id. */
+export function toneForId(id: string): MemberTone {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (hash * 31 + id.charCodeAt(index)) % 1000003;
+  }
+  return MEMBER_TONES[hash % MEMBER_TONES.length];
 }
 
 export function maskAccount(value: string) {

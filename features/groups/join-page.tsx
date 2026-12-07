@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
@@ -10,8 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
-import { groupTotal } from "@/lib/finance";
-import { thb } from "@/lib/utils";
+import type { GroupPreview } from "@/lib/app-data";
+import type { Member } from "@/lib/types";
+import { initialsOf, thb, toneForId } from "@/lib/utils";
+
+type PreviewState =
+  | { status: "loading" }
+  | { status: "found"; group: GroupPreview }
+  | { status: "missing" }
+  | { status: "error" };
 
 export function JoinPage({
   params,
@@ -21,38 +28,64 @@ export function JoinPage({
   const { code } = use(params);
   const router = useRouter();
   const toast = useToast();
-  const {
-    groups,
-    members,
-    bills,
-    currentUserId,
-    joinGroup,
-    setActiveGroupId,
-  } = useApp();
+  const { joinGroup, currentUser } = useApp();
+  const [preview, setPreview] = useState<PreviewState>({ status: "loading" });
   const [joining, setJoining] = useState(false);
 
   const normalized = decodeURIComponent(code).trim().toUpperCase();
-  const group = groups.find(
-    (item) => item.inviteCode.toUpperCase() === normalized,
-  );
-  const alreadyMember = group?.memberIds.includes(currentUserId) ?? false;
-  const groupMembers = group
-    ? members.filter((member) => group.memberIds.includes(member.id))
-    : [];
+
+  useEffect(() => {
+    let active = true;
+
+    fetch(`/api/groups/preview?code=${encodeURIComponent(normalized)}`, {
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error("preview_failed");
+        const data = (await response.json()) as { group?: GroupPreview };
+        return data.group ?? null;
+      })
+      .then((group) => {
+        if (!active) return;
+        setPreview(group ? { status: "found", group } : { status: "missing" });
+      })
+      .catch(() => {
+        if (active) setPreview({ status: "error" });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [normalized]);
+
+  const groupMembers = useMemo<Member[]>(() => {
+    if (preview.status !== "found") return [];
+    return preview.group.members.map((member) => ({
+      id: member.id,
+      name: member.name,
+      initial: initialsOf(member.name),
+      tone: toneForId(member.id),
+      picture: member.avatarUrl,
+    }));
+  }, [preview]);
 
   async function join() {
-    if (!group) return;
+    if (preview.status !== "found" || joining) return;
     setJoining(true);
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    const groupId = joinGroup(normalized);
-    setJoining(false);
-    if (!groupId) {
+    try {
+      const groupId = await joinGroup(preview.group.inviteCode);
+      if (!groupId) {
+        toast("เข้าร่วมกลุ่มไม่สำเร็จ ลองเปิดลิงก์ใหม่อีกครั้ง", "error");
+        return;
+      }
+      toast(`เข้าร่วมกลุ่ม "${preview.group.name}" แล้ว`, "success");
+      router.push(`/groups/${groupId}`);
+    } catch {
       toast("เข้าร่วมกลุ่มไม่สำเร็จ ลองเปิดลิงก์ใหม่อีกครั้ง", "error");
-      return;
+    } finally {
+      setJoining(false);
     }
-    setActiveGroupId(groupId);
-    toast(`เข้าร่วมกลุ่ม "${group.name}" แล้ว`, "success");
-    router.push(`/groups/${groupId}`);
   }
 
   return (
@@ -72,18 +105,29 @@ export function JoinPage({
           <Brand href="/groups" />
         </div>
 
-        {group ? (
+        {preview.status === "loading" ? (
+          <div className="flex flex-col items-center rounded-[26px] border border-border-subtle bg-surface-container-lowest p-10 text-center shadow-[0_24px_70px_rgba(15,23,42,0.1)]">
+            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary-fixed text-primary">
+              <Icon name="progress_activity" size={26} className="animate-spin" />
+            </span>
+            <p className="mt-4 text-body-md text-on-surface-variant">
+              กำลังตรวจสอบคำเชิญ...
+            </p>
+          </div>
+        ) : preview.status === "found" ? (
           <div className="animate-fade-up overflow-hidden rounded-[26px] border border-border-subtle bg-surface-container-lowest shadow-[0_24px_70px_rgba(15,23,42,0.1)]">
             <div className="bg-hero px-5 py-7 text-center text-on-primary">
               <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-white/20 text-4xl backdrop-blur-sm">
-                {group.emoji}
+                {preview.group.emoji}
               </span>
               <p className="mt-3 text-label-md font-semibold uppercase tracking-[0.16em] text-on-primary/80">
                 คำเชิญเข้าร่วมกลุ่ม
               </p>
-              <h1 className="mt-1 text-headline-md font-bold">{group.name}</h1>
+              <h1 className="mt-1 text-headline-md font-bold">
+                {preview.group.name}
+              </h1>
               <p className="mt-1 text-body-md text-on-primary/85">
-                {group.location ?? "หารค่าใช้จ่ายกับเพื่อนได้ง่ายขึ้น"}
+                {preview.group.location ?? "หารค่าใช้จ่ายกับเพื่อนได้ง่ายขึ้น"}
               </p>
             </div>
 
@@ -93,15 +137,15 @@ export function JoinPage({
                   <AvatarStack members={groupMembers} max={4} size="md" />
                   <div>
                     <p className="text-label-lg font-semibold text-text-primary">
-                      {groupMembers.length} คนในกลุ่ม
+                      {preview.group.memberCount} คนในกลุ่ม
                     </p>
                     <p className="money text-label-md text-on-surface-variant">
-                      ยอดรวม {thb(groupTotal(bills, group.id))}
+                      ยอดรวม {thb(preview.group.total)}
                     </p>
                   </div>
                 </div>
                 <span className="rounded-lg bg-primary-fixed px-2.5 py-1 text-label-sm font-semibold text-primary">
-                  {group.inviteCode}
+                  {preview.group.inviteCode}
                 </span>
               </div>
 
@@ -114,7 +158,7 @@ export function JoinPage({
                 </p>
               </div>
 
-              {alreadyMember ? (
+              {preview.group.isMember ? (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 rounded-xl bg-owed-to-you/10 px-3.5 py-2.5 text-label-md text-owed-to-you">
                     <Icon name="check_circle" size={17} filled />
@@ -123,7 +167,7 @@ export function JoinPage({
                   <Button
                     size="lg"
                     fullWidth
-                    onClick={() => router.push(`/groups/${group.id}`)}
+                    onClick={() => router.push(`/groups/${preview.group.id}`)}
                     iconRight={<Icon name="arrow_forward" size={19} />}
                   >
                     เปิดกลุ่ม
@@ -141,7 +185,7 @@ export function JoinPage({
                     เข้าร่วมกลุ่มนี้
                   </Button>
                   <p className="text-center text-label-md text-text-muted">
-                    การเข้าร่วมจะใช้บัญชี {`"ต้น (Ton)"`} ในเดโมนี้
+                    การเข้าร่วมจะใช้บัญชี {currentUser.name || "Google ของคุณ"}
                   </p>
                 </div>
               )}
@@ -150,15 +194,26 @@ export function JoinPage({
         ) : (
           <div className="animate-fade-up rounded-[26px] border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-[0_24px_70px_rgba(15,23,42,0.1)]">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-error-container text-error">
-              <Icon name="link_off" size={30} />
+              <Icon name={preview.status === "missing" ? "link_off" : "cloud_off"} size={30} />
             </span>
             <h1 className="mt-4 text-headline-sm text-text-primary">
-              ลิงก์เชิญไม่ถูกต้อง
+              {preview.status === "missing"
+                ? "ลิงก์เชิญไม่ถูกต้อง"
+                : "โหลดคำเชิญไม่สำเร็จ"}
             </h1>
             <p className="mt-1 text-body-md leading-relaxed text-on-surface-variant">
-              รหัส <span className="font-semibold text-text-primary">{normalized || "—"}</span>{" "}
-              ไม่พบในระบบ ตรวจสอบลิงก์จากเพื่อนอีกครั้ง
-              หรือเข้าร่วมด้วยรหัสกลุ่มจากหน้าแรก
+              {preview.status === "missing" ? (
+                <>
+                  รหัส{" "}
+                  <span className="font-semibold text-text-primary">
+                    {normalized || "—"}
+                  </span>{" "}
+                  ไม่พบในระบบ ตรวจสอบลิงก์จากเพื่อนอีกครั้ง
+                  หรือเข้าร่วมด้วยรหัสกลุ่มจากหน้าแรก
+                </>
+              ) : (
+                "เกิดข้อผิดพลาดชั่วคราว กรุณาลองรีเฟรชหน้านี้อีกครั้ง"
+              )}
             </p>
             <Button
               className="mt-5"

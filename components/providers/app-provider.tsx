@@ -9,20 +9,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  buildSettlementEntries,
-  calculateBill,
-} from "@/lib/finance";
-import {
-  bills as seedBills,
-  CURRENT_USER_ID,
-  groups as seedGroups,
-  ledger as seedLedger,
-  members as seedMembers,
-  paymentProfile as seedPaymentProfile,
-  profile as seedProfile,
-} from "@/lib/mock-data";
+import { useRouter } from "next/navigation";
+import type { SettlementSlip } from "@/lib/app-data";
 import type {
+  AppSnapshot,
   Bill,
   Group,
   LedgerEntry,
@@ -31,9 +21,9 @@ import type {
   PaymentProfile,
   Profile,
 } from "@/lib/types";
-import { round2 } from "@/lib/utils";
 
 interface AppState {
+  currentUserId: string;
   members: Member[];
   groups: Group[];
   bills: Bill[];
@@ -45,11 +35,12 @@ interface AppState {
 interface CreateGroupInput {
   name: string;
   emoji: string;
-  memberIds?: string[];
+  location?: string;
 }
 
 interface AppContextValue extends AppState {
-  currentUserId: string;
+  loading: boolean;
+  error: string | null;
   currentUser: Member;
   activeGroupId: string;
   debtFilter: string;
@@ -59,53 +50,72 @@ interface AppContextValue extends AppState {
   billsForGroup: (groupId: string) => Bill[];
   setActiveGroupId: (groupId: string) => void;
   setDebtFilter: (groupId: string) => void;
-  createGroup: (input: CreateGroupInput) => string;
-  joinGroup: (codeOrLink: string) => string | null;
-  addBill: (input: NewBillInput) => string;
-  settleUp: (otherId: string, amount: number) => number;
-  updatePaymentProfile: (patch: Partial<PaymentProfile>) => void;
-  updateProfile: (patch: Partial<Profile>) => void;
-  resetDemo: () => void;
+  createGroup: (input: CreateGroupInput) => Promise<string>;
+  joinGroup: (codeOrLink: string) => Promise<string | null>;
+  addBill: (input: NewBillInput) => Promise<string>;
+  settleUp: (
+    otherId: string,
+    amount: number,
+    slip?: SettlementSlip | null,
+  ) => Promise<number>;
+  updatePaymentProfile: (patch: Partial<PaymentProfile>) => Promise<void>;
+  updateProfile: (patch: Partial<Profile>) => Promise<void>;
+  reload: () => Promise<void>;
 }
+
+const EMPTY_PAYMENT_PROFILE: PaymentProfile = {
+  method: "bank",
+  promptPay: "",
+  bank: "ธนาคารกสิกรไทย (KBank)",
+  bankId: "kbank",
+  accountNumber: "",
+  accountName: "",
+  qrImage: "",
+};
+
+const EMPTY_STATE: AppState = {
+  currentUserId: "",
+  members: [],
+  groups: [],
+  bills: [],
+  ledger: [],
+  profile: { name: "", email: "", tone: "blue" },
+  paymentProfile: EMPTY_PAYMENT_PROFILE,
+};
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-function initialState(): AppState {
-  return {
-    members: seedMembers.map((member) => ({ ...member })),
-    groups: seedGroups.map((group) => ({
-      ...group,
-      memberIds: [...group.memberIds],
-    })),
-    bills: seedBills.map((bill) => ({
-      ...bill,
-      items: bill.items.map((item) => ({
-        ...item,
-        participantIds: [...item.participantIds],
-      })),
-      participantIds: [...bill.participantIds],
-      shares: { ...bill.shares },
-      exactShares: bill.exactShares ? { ...bill.exactShares } : undefined,
-    })),
-    ledger: seedLedger.map((entry) => ({ ...entry })),
-    profile: { ...seedProfile },
-    paymentProfile: { ...seedPaymentProfile },
-  };
-}
-
-let idCounter = 0;
-function makeId(prefix: string) {
-  idCounter += 1;
-  return `${prefix}-${Date.now().toString(36)}-${idCounter}`;
-}
-
-function makeInviteCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let index = 0; index < 6; index += 1) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
   }
-  return code;
+}
+
+const STATE_TIMEOUT_MS = 15_000;
+
+async function requestJson<T>(
+  url: string,
+  body: unknown,
+  method: "POST" | "PATCH" = "POST",
+): Promise<T> {
+  const response = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      (data as { error?: string } | null)?.error ??
+        `request_failed_${response.status}`,
+      response.status,
+    );
+  }
+  return data as T;
 }
 
 function normalizeInviteCode(value: string) {
@@ -116,13 +126,102 @@ function normalizeInviteCode(value: string) {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(initialState);
-  const [activeGroupId, setActiveGroupIdState] = useState("g2");
+  const router = useRouter();
+  const [state, setState] = useState<AppState>(EMPTY_STATE);
+  const [activeGroupId, setActiveGroupIdState] = useState("");
   const [debtFilter, setDebtFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const currentUser =
-    state.members.find((member) => member.id === CURRENT_USER_ID) ??
-    state.members[0];
+  const applySnapshot = useCallback((snapshot: AppSnapshot) => {
+    setState({
+      currentUserId: snapshot.currentUserId,
+      members: snapshot.members,
+      groups: snapshot.groups,
+      bills: snapshot.bills,
+      ledger: snapshot.ledger,
+      profile: snapshot.profile,
+      paymentProfile: snapshot.paymentProfile,
+    });
+    setActiveGroupIdState((current) => {
+      if (current && snapshot.groups.some((group) => group.id === current)) {
+        return current;
+      }
+      return snapshot.groups[0]?.id ?? "";
+    });
+    setError(null);
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const response = await fetch("/api/state", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(STATE_TIMEOUT_MS),
+      });
+
+      if (response.status === 401) {
+        if (window.location.pathname !== "/") router.replace("/");
+        return;
+      }
+
+      if (!response.ok) throw new Error("state_unavailable");
+
+      const snapshot = (await response.json()) as AppSnapshot;
+      applySnapshot(snapshot);
+    } catch {
+      setError("state_unavailable");
+    } finally {
+      setLoading(false);
+    }
+  }, [applySnapshot, router]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/state", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(STATE_TIMEOUT_MS),
+    })
+      .then(async (response) => {
+        if (response.status === 401) {
+          if (window.location.pathname !== "/") router.replace("/");
+          return null;
+        }
+        if (!response.ok) throw new Error("state_unavailable");
+        return (await response.json()) as AppSnapshot;
+      })
+      .then((snapshot) => {
+        if (!active || !snapshot) return;
+        applySnapshot(snapshot);
+      })
+      .catch(() => {
+        if (active) setError("state_unavailable");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applySnapshot, router]);
+
+  const currentUser = useMemo<Member>(() => {
+    const found = state.members.find(
+      (member) => member.id === state.currentUserId,
+    );
+    if (found) return found;
+
+    const name = state.profile.name || "คุณ";
+    return {
+      id: state.currentUserId || "me",
+      name,
+      initial: Array.from(name)[0]?.toUpperCase() ?? "?",
+      tone: state.profile.tone,
+      email: state.profile.email,
+      picture: state.profile.avatarUrl,
+      payment: state.paymentProfile,
+    };
+  }, [state]);
 
   const memberById = useCallback(
     (id: string) => state.members.find((member) => member.id === id),
@@ -155,206 +254,89 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createGroup = useCallback(
-    (input: CreateGroupInput) => {
-      const id = makeId("g");
-      const memberIds = Array.from(
-        new Set([CURRENT_USER_ID, ...(input.memberIds ?? [])]),
-      );
-      const group: Group = {
-        id,
-        name: input.name.trim() || "กลุ่มใหม่",
+    async (input: CreateGroupInput) => {
+      const data = await requestJson<{ group: Group }>("/api/groups", {
+        name: input.name,
         emoji: input.emoji,
-        inviteCode: makeInviteCode(),
-        memberIds,
-        createdAt: new Date().toISOString(),
-      };
-      setState((previous) => ({
-        ...previous,
-        groups: [group, ...previous.groups],
-      }));
-      setActiveGroupIdState(id);
-      return id;
+        location: input.location,
+      });
+      await reload();
+      setActiveGroupIdState(data.group.id);
+      return data.group.id;
     },
-    [],
+    [reload],
   );
 
   const joinGroup = useCallback(
-    (codeOrLink: string) => {
+    async (codeOrLink: string) => {
       const code = normalizeInviteCode(codeOrLink);
       if (!code) return null;
-      const target = state.groups.find(
-        (group) => group.inviteCode.toUpperCase() === code,
-      );
-      if (!target) return null;
 
-      setState((previous) => ({
-        ...previous,
-        groups: previous.groups.map((group) =>
-          group.id === target.id &&
-          !group.memberIds.includes(CURRENT_USER_ID)
-            ? {
-                ...group,
-                memberIds: [...group.memberIds, CURRENT_USER_ID],
-              }
-            : group,
-        ),
-      }));
-      setActiveGroupIdState(target.id);
-      return target.id;
+      try {
+        const data = await requestJson<{ group: Group }>("/api/groups/join", {
+          code,
+        });
+        await reload();
+        setActiveGroupIdState(data.group.id);
+        return data.group.id;
+      } catch (joinError) {
+        if (joinError instanceof ApiError && joinError.status === 404) {
+          return null;
+        }
+        throw joinError;
+      }
     },
-    [state.groups],
+    [reload],
   );
 
-  const addBill = useCallback((input: NewBillInput) => {
-    const calculated = calculateBill(input);
-    const id = makeId("b");
-    const createdAt = new Date().toISOString();
-
-    const bill: Bill = {
-      id,
-      groupId: input.groupId,
-      title: input.title.trim() || "ค่าใช้จ่ายใหม่",
-      icon: input.icon,
-      paidById: input.paidById,
-      createdAt,
-      items: input.items.map((item) => ({
-        ...item,
-        participantIds: [...item.participantIds],
-      })),
-      splitMode: input.splitMode,
-      participantIds: [...input.participantIds],
-      exactShares: input.exactShares ? { ...input.exactShares } : undefined,
-      vatPercent: input.vatPercent,
-      servicePercent: input.servicePercent,
-      subtotal: calculated.subtotal,
-      vatAmount: calculated.vatAmount,
-      serviceAmount: calculated.serviceAmount,
-      total: calculated.total,
-      shares: calculated.shares,
-      source: input.source,
-      note: input.note,
-    };
-
-    const entries: LedgerEntry[] = Object.entries(calculated.shares)
-      .filter(
-        ([memberId, amount]) =>
-          memberId !== input.paidById && amount > 0.004,
-      )
-      .map(([memberId, amount], index) => ({
-        id: makeId(`l${index}`),
-        groupId: input.groupId,
-        fromId: memberId,
-        toId: input.paidById,
-        amount: round2(amount),
-        kind: "bill",
-        billId: id,
-        createdAt,
-      }));
-
-    setState((previous) => ({
-      ...previous,
-      bills: [bill, ...previous.bills],
-      ledger: [...previous.ledger, ...entries],
-    }));
-    setActiveGroupIdState(input.groupId);
-    return id;
-  }, []);
+  const addBill = useCallback(
+    async (input: NewBillInput) => {
+      const data = await requestJson<{ billId: string }>("/api/bills", input);
+      await reload();
+      setActiveGroupIdState(input.groupId);
+      return data.billId;
+    },
+    [reload],
+  );
 
   const settleUp = useCallback(
-    (otherId: string, amount: number) => {
-      const result = buildSettlementEntries({
-        ledger: state.ledger,
-        meId: CURRENT_USER_ID,
+    async (otherId: string, amount: number, slip?: SettlementSlip | null) => {
+      const data = await requestJson<{ settled: number }>("/api/settlements", {
         otherId,
         amount,
-        groupIds: state.groups
-          .filter(
-            (group) =>
-              group.memberIds.includes(CURRENT_USER_ID) &&
-              group.memberIds.includes(otherId),
-          )
-          .map((group) => group.id),
-        createdAt: new Date().toISOString(),
-        makeId: () => makeId("s"),
+        slip,
       });
-
-      if (result.entries.length > 0) {
-        setState((previous) => ({
-          ...previous,
-          ledger: [...previous.ledger, ...result.entries],
-        }));
-      }
-      return result.settled;
+      await reload();
+      return data.settled;
     },
-    [state.groups, state.ledger],
+    [reload],
   );
 
-  const updatePaymentProfile = useCallback((patch: Partial<PaymentProfile>) => {
-    setState((previous) => ({
-      ...previous,
-      paymentProfile: { ...previous.paymentProfile, ...patch },
-    }));
-  }, []);
+  const updatePaymentProfile = useCallback(
+    async (patch: Partial<PaymentProfile>) => {
+      await requestJson("/api/profile", patch, "PATCH");
+      await reload();
+    },
+    [reload],
+  );
 
-  const updateProfile = useCallback((patch: Partial<Profile>) => {
-    setState((previous) => ({
-      ...previous,
-      profile: { ...previous.profile, ...patch },
-    }));
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then(
-        (
-          data: {
-            user?: { name?: string; email?: string; picture?: string | null };
-          } | null,
-        ) => {
-          if (!active || !data?.user) return;
-          setState((previous) => {
-            const name = data.user?.name?.trim() || previous.profile.name;
-            const email = data.user?.email?.trim() || previous.profile.email;
-            const picture = data.user?.picture ?? undefined;
-            return {
-              ...previous,
-              profile: { ...previous.profile, name, email, avatarUrl: picture },
-              members: previous.members.map((member) =>
-                member.id === CURRENT_USER_ID
-                  ? {
-                      ...member,
-                      name,
-                      email,
-                      picture,
-                      initial:
-                        Array.from(name)[0]?.toUpperCase() ?? member.initial,
-                    }
-                  : member,
-              ),
-            };
-          });
-        },
-      )
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const resetDemo = useCallback(() => {
-    setState(initialState());
-    setActiveGroupIdState("g2");
-    setDebtFilter("all");
-  }, []);
+  const updateProfile = useCallback(
+    async (patch: Partial<Profile>) => {
+      await requestJson(
+        "/api/profile",
+        { name: patch.name },
+        "PATCH",
+      );
+      await reload();
+    },
+    [reload],
+  );
 
   const value = useMemo<AppContextValue>(
     () => ({
       ...state,
-      currentUserId: CURRENT_USER_ID,
+      loading,
+      error,
       currentUser,
       activeGroupId,
       debtFilter,
@@ -370,10 +352,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settleUp,
       updatePaymentProfile,
       updateProfile,
-      resetDemo,
+      reload,
     }),
     [
       state,
+      loading,
+      error,
       currentUser,
       activeGroupId,
       debtFilter,
@@ -388,7 +372,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settleUp,
       updatePaymentProfile,
       updateProfile,
-      resetDemo,
+      reload,
     ],
   );
 
