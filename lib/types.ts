@@ -13,6 +13,7 @@ export interface Member {
   initial: string;
   tone: MemberTone;
   email?: string;
+  picture?: string;
 }
 
 export interface Group {
@@ -85,6 +86,7 @@ export interface Profile {
   name: string;
   email: string;
   tone: MemberTone;
+  avatarUrl?: string;
 }
 
 export interface NewBillInput {

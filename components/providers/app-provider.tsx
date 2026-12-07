@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -300,6 +301,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ...previous,
       profile: { ...previous.profile, ...patch },
     }));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (
+          data: {
+            user?: { name?: string; email?: string; picture?: string | null };
+          } | null,
+        ) => {
+          if (!active || !data?.user) return;
+          setState((previous) => {
+            const name = data.user?.name?.trim() || previous.profile.name;
+            const email = data.user?.email?.trim() || previous.profile.email;
+            const picture = data.user?.picture ?? undefined;
+            return {
+              ...previous,
+              profile: { ...previous.profile, name, email, avatarUrl: picture },
+              members: previous.members.map((member) =>
+                member.id === CURRENT_USER_ID
+                  ? {
+                      ...member,
+                      name,
+                      email,
+                      picture,
+                      initial:
+                        Array.from(name)[0]?.toUpperCase() ?? member.initial,
+                    }
+                  : member,
+              ),
+            };
+          });
+        },
+      )
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const resetDemo = useCallback(() => {

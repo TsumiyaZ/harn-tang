@@ -87,9 +87,15 @@ export function ProfilePage() {
     toast("อัปเดตโปรไฟล์แล้ว");
   }
 
-  function logout() {
-    toast("ออกจากระบบแล้ว (mock)", "info");
+  async function logout() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ignore network errors; still navigate to the login screen
+    }
+    toast("ออกจากระบบแล้ว", "info");
     router.push("/");
+    router.refresh();
   }
 
   function reset() {
@@ -110,7 +116,12 @@ export function ProfilePage() {
       <main className="mx-auto w-full max-w-5xl space-y-6 px-4 pb-8 pt-5 md:pt-7">
         <section className="flex flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-card p-4 sm:flex-row sm:items-center md:p-6">
           <div className="relative shrink-0">
-            <Avatar name={profile.name} tone={profile.tone} size="2xl" />
+            <Avatar
+              name={profile.name}
+              tone={profile.tone}
+              src={profile.avatarUrl}
+              size="2xl"
+            />
             <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-surface-container-lowest bg-owed-to-you text-emerald-950">
               <Icon name="check" size={13} />
             </span>

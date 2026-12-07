@@ -174,7 +174,7 @@ export function JoinPage({
         <p className="mt-5 text-center text-label-md text-text-muted">
           ยังไม่มีบัญชี?{" "}
           <Link href="/" className="font-semibold text-primary hover:underline">
-            เข้าสู่ระบบ / สมัครสมาชิก
+            เข้าสู่ระบบด้วย Google
           </Link>
         </p>
       </div>

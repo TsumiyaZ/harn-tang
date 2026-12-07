@@ -126,31 +126,7 @@ export function GroupsPage() {
           )}
         </section>
 
-        <aside className="animate-fade-up flex items-start gap-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-fixed text-primary">
-            <Icon name="auto_awesome" size={20} filled />
-          </span>
-          <div>
-            <p className="text-label-lg font-semibold text-text-primary">
-              สแกนบิลด้วย AI
-            </p>
-            <p className="mt-0.5 text-body-md leading-relaxed text-on-surface-variant">
-              ถ่ายรูปใบเสร็จให้ AI แยกรายการ แล้วแตะเลือกได้เลยว่าใครรับผิดชอบเมนูไหน
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {["แยกรายการ", "หารตามเมนู", "คำนวณ VAT/Service"].map((label) => (
-                <span
-                  key={label}
-                  className={cn(
-                    "rounded-full bg-surface-card px-2.5 py-1 text-label-sm text-on-surface-variant",
-                  )}
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
-          </div>
-        </aside>
+
       </main>
 
       <CreateGroupDialog

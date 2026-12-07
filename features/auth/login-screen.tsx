@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { useApp } from "@/components/providers/app-provider";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { useToast } from "@/components/ui/toast";
 import { Icon } from "@/components/ui/icon";
-import { Button } from "@/components/ui/button";
-import { Field, TextInput } from "@/components/ui/form";
-import { Modal } from "@/components/ui/modal";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 
-type Mode = "login" | "register";
+const errorMessages: Record<string, string> = {
+  google_denied: "ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว",
+  invalid_state: "เซสชันการเข้าสู่ระบบหมดอายุ กรุณาลองใหม่อีกครั้ง",
+  not_configured: "ยังไม่ได้ตั้งค่า GOOGLECLIENT_ID / GOOGLECLIENT_SECRET ใน .env",
+  exchange_failed: "เชื่อมต่อกับ Google ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+  invalid_token: "ข้อมูลบัญชี Google ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง",
+};
 
 function GoogleMark() {
   return (
@@ -37,85 +38,28 @@ function GoogleMark() {
 }
 
 export function LoginScreen() {
-  const router = useRouter();
   const toast = useToast();
-  const { profile, updateProfile } = useApp();
+  const reportedRef = useRef(false);
 
-  const [mode, setMode] = useState<Mode>("login");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get("error");
 
-  function switchMode(next: Mode) {
-    setMode(next);
-    setErrors({});
-  }
+    if (error && !reportedRef.current) {
+      reportedRef.current = true;
+      toast(errorMessages[error] ?? "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่", "error");
+    }
+  }, [toast]);
 
-  function fillDemo() {
-    setName("ต้น (Ton)");
-    setEmail("ton.k@example.com");
-    setPassword("demo1234");
-    setConfirm("demo1234");
-    setErrors({});
-    toast("เติมบัญชีตัวอย่างให้แล้ว กดเข้าสู่ระบบได้เลย", "info");
-  }
-
-  async function handleSubmit(event: FormEvent) {
+  function handleGoogleClick(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
-    const nextErrors: Record<string, string> = {};
-
-    if (mode === "register" && !name.trim()) {
-      nextErrors.name = "กรุณากรอกชื่อที่ใช้แสดง";
-    }
-    if (!email.trim()) {
-      nextErrors.email = "กรุณากรอกอีเมล";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = "รูปแบบอีเมลยังไม่ถูกต้อง";
-    }
-    if (!password) {
-      nextErrors.password = "กรุณากรอกรหัสผ่าน";
-    } else if (password.length < 4) {
-      nextErrors.password = "รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร";
-    }
-    if (mode === "register" && confirm !== password) {
-      nextErrors.confirm = "รหัสผ่านทั้งสองช่องไม่ตรงกัน";
-    }
-
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
-    setSubmitting(true);
-    if (mode === "register") {
-      updateProfile({
-        name: name.trim() || profile.name,
-        email: email.trim(),
-      });
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    toast(
-      mode === "login" ? "เข้าสู่ระบบสำเร็จ ยินดีต้อนรับ!" : "สมัครสมาชิกสำเร็จ!",
-      "success",
-    );
-    router.push("/groups");
-  }
-
-  function handleForgot(event: FormEvent) {
-    event.preventDefault();
-    if (!forgotEmail.trim()) {
-      toast("กรอกอีเมลก่อนนะ", "error");
-      return;
-    }
-    setForgotOpen(false);
-    setForgotEmail("");
-    toast("ส่งลิงก์รีเซ็ตรหัสผ่านแล้ว (mock)", "success");
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("next");
+    const isSafeNext =
+      next !== null && next.startsWith("/") && !next.startsWith("//");
+    window.location.href = isSafeNext
+      ? `/api/auth/google?next=${encodeURIComponent(next)}`
+      : "/api/auth/google";
   }
 
   return (
@@ -153,187 +97,27 @@ export function LoginScreen() {
           className="animate-fade-up rounded-[26px] border border-border-subtle bg-surface-container-lowest/90 p-4 shadow-[0_24px_70px_rgba(15,23,42,0.08)] backdrop-blur sm:p-6"
           style={{ animationDelay: "60ms" }}
         >
-          <div
-            role="tablist"
-            aria-label="โหมดการเข้าสู่ระบบ"
-            className="mb-5 flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-card p-1"
-          >
-            {(
-              [
-                { key: "login", label: "เข้าสู่ระบบ" },
-                { key: "register", label: "สมัครสมาชิก" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={mode === tab.key}
-                onClick={() => switchMode(tab.key)}
-                className={cn(
-                  "press h-11 flex-1 rounded-lg text-label-lg font-semibold transition-all",
-                  mode === tab.key
-                    ? "bg-surface-container-lowest text-primary shadow-sm"
-                    : "text-on-surface-variant hover:text-text-primary",
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="mb-5 text-center">
+            <h2 className="text-headline-sm font-bold text-text-primary">
+              เข้าสู่ระบบ
+            </h2>
+            <p className="mt-1 text-body-md leading-relaxed text-on-surface-variant">
+              ใช้บัญชี Google ของคุณเพื่อเริ่มต้นใช้งาน
+            </p>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {mode === "register" && (
-              <Field label="ชื่อที่ใช้แสดง" htmlFor="name" error={errors.name}>
-                <TextInput
-                  id="name"
-                  autoComplete="name"
-                  placeholder="เช่น ต้น (Ton)"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </Field>
-            )}
-
-            <Field label="อีเมล" htmlFor="email" error={errors.email}>
-              <TextInput
-                id="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder="name@example.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </Field>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="password"
-                  className="text-label-lg font-semibold text-text-primary"
-                >
-                  รหัสผ่าน
-                </label>
-                {mode === "login" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForgotEmail(email);
-                      setForgotOpen(true);
-                    }}
-                    className="rounded py-0.5 text-label-md font-semibold text-primary hover:underline"
-                  >
-                    ลืมรหัสผ่าน?
-                  </button>
-                )}
-              </div>
-              <div className="relative">
-                <TextInput
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="pr-12"
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="press absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
-                >
-                  <Icon
-                    name={showPassword ? "visibility" : "visibility_off"}
-                    size={20}
-                  />
-                </button>
-              </div>
-              {errors.password && (
-                <p className="text-label-md font-medium text-you-owe">
-                  {errors.password}
-                </p>
-              )}
-            </div>
-
-            {mode === "register" && (
-              <div className="animate-fade-up space-y-1.5">
-                <label
-                  htmlFor="confirm"
-                  className="text-label-lg font-semibold text-text-primary"
-                >
-                  ยืนยันรหัสผ่าน
-                </label>
-                <div className="relative">
-                  <TextInput
-                    id="confirm"
-                    type={showConfirm ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="••••••••"
-                    value={confirm}
-                    onChange={(event) => setConfirm(event.target.value)}
-                    className="pr-12"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showConfirm ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                    onClick={() => setShowConfirm((value) => !value)}
-                    className="press absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
-                  >
-                    <Icon
-                      name={showConfirm ? "visibility" : "visibility_off"}
-                      size={20}
-                    />
-                  </button>
-                </div>
-                {errors.confirm && (
-                  <p className="text-label-md font-medium text-you-owe">
-                    {errors.confirm}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              className="mt-1"
-              iconRight={<Icon name="arrow_forward" size={19} />}
-            >
-              {mode === "login" ? "เข้าสู่ระบบ" : "สมัครสมาชิก"}
-            </Button>
-          </form>
-
-          {mode === "login" && (
-            <button
-              type="button"
-              onClick={fillDemo}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-label-md font-semibold text-primary transition-colors hover:bg-primary-fixed/40"
-            >
-              <Icon name="bolt" size={16} filled />
-              ใช้บัญชีตัวอย่าง (ต้น / Ton)
-            </button>
-          )}
-
-          <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-border-subtle" />
-            <span className="text-label-md text-on-surface-variant">หรือ</span>
-            <div className="h-px flex-1 bg-border-subtle" />
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              toast("Google Login พร้อมใช้งานเมื่อเชื่อม API Key", "info")
-            }
-            className="press ring-focus flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-label-lg font-semibold text-text-primary transition-colors hover:bg-surface-card"
+          <a
+            href="/api/auth/google"
+            onClick={handleGoogleClick}
+            className="press ring-focus inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-surface-container-lowest text-label-lg font-semibold text-text-primary transition-colors hover:border-primary/35 hover:bg-surface-card"
           >
             <GoogleMark />
             <span>ดำเนินการต่อด้วย Google</span>
-          </button>
+          </a>
+
+          <p className="mt-3 text-center text-label-md text-text-muted">
+            ระบบจะพาไปหน้าเลือกบัญชี Google เพื่อยืนยันตัวตน
+          </p>
 
           <p className="mt-5 text-center text-[11px] leading-relaxed text-text-muted">
             การเข้าใช้งานถือว่าคุณยอมรับ{" "}
@@ -342,10 +126,6 @@ export function LoginScreen() {
             <span className="font-semibold text-primary">นโยบายความเป็นส่วนตัว</span>
           </p>
         </div>
-
-        <p className="mt-6 text-center text-label-md text-text-muted">
-          เดโมนี้เป็น mock-up — ยังไม่เชื่อมต่อฐานข้อมูล
-        </p>
       </div>
 
       {/* Decorative floating receipts on desktop */}
@@ -412,41 +192,6 @@ export function LoginScreen() {
           </p>
         </div>
       </div>
-
-      <Modal
-        open={forgotOpen}
-        onClose={() => setForgotOpen(false)}
-        size="sm"
-        eyebrow="รีเซ็ตรหัสผ่าน"
-        title="ลืมรหัสผ่าน?"
-        description="กรอกอีเมลที่ใช้สมัคร เราจะส่งลิงก์ตั้งรหัสผ่านใหม่ให้"
-        footer={
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              fullWidth
-              onClick={() => setForgotOpen(false)}
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" form="forgot-form" fullWidth>
-              ส่งลิงก์
-            </Button>
-          </div>
-        }
-      >
-        <form id="forgot-form" onSubmit={handleForgot}>
-          <Field label="อีเมล" htmlFor="forgot-email">
-            <TextInput
-              id="forgot-email"
-              type="email"
-              placeholder="name@example.com"
-              value={forgotEmail}
-              onChange={(event) => setForgotEmail(event.target.value)}
-            />
-          </Field>
-        </form>
-      </Modal>
     </main>
   );
 }

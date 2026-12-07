@@ -28,6 +28,7 @@ interface AvatarProps {
   ring?: boolean;
   className?: string;
   title?: string;
+  src?: string;
 }
 
 export function Avatar({
@@ -38,21 +39,34 @@ export function Avatar({
   ring = false,
   className,
   title,
+  src,
 }: AvatarProps) {
   const label = name ?? member?.name ?? "?";
   const initial = label.trim().charAt(0).toUpperCase() || "?";
+  const imageSrc = src ?? member?.picture;
   return (
     <span
       title={title ?? label}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold",
         toneStyles[member?.tone ?? tone],
         sizeStyles[size],
         ring && "ring-2 ring-surface-container-lowest",
         className,
       )}
     >
-      {initial}
+      {imageSrc ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={imageSrc}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        initial
+      )}
     </span>
   );
 }
