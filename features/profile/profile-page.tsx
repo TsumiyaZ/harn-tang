@@ -176,8 +176,8 @@ export function ProfilePage() {
       />
 
       <main className="mx-auto w-full max-w-5xl space-y-4 px-4 pb-8 pt-4 md:space-y-6 md:pt-7">
-        <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 md:p-6">
-          <div className="flex items-center gap-3.5 sm:gap-4">
+        <section className="relative rounded-2xl border border-border-subtle bg-surface-card p-4 md:p-6">
+          <div className="flex items-start gap-3.5 pr-11 sm:items-center sm:gap-4 sm:pr-0">
             <div className="relative shrink-0">
               <Avatar
                 name={profile.name}
@@ -190,46 +190,51 @@ export function ProfilePage() {
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h1 className="truncate text-headline-sm font-bold text-text-primary sm:text-headline-md">
+              <div className="flex items-center gap-2">
+                <h1 className="min-w-0 truncate text-headline-sm font-bold text-text-primary sm:text-headline-md">
                   {profile.name}
                 </h1>
-                <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-label-sm font-semibold text-primary">
+                <span className="hidden shrink-0 items-center rounded-full bg-primary-fixed px-2 py-0.5 text-label-sm font-semibold text-primary sm:inline-flex">
                   ยืนยันตัวตนแล้ว
                 </span>
               </div>
               <p className="mt-0.5 truncate text-body-md text-on-surface-variant">
                 {profile.email}
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
-                  {activeGroups} กลุ่ม
-                </span>
-                <span className="rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
-                  {totalBills} บิล
-                </span>
-                <span className="rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
-                  เคลียร์แล้ว {settledCount} ครั้ง
-                </span>
-              </div>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="hidden shrink-0 sm:inline-flex"
-              onClick={() => {
-                setEditName(profile.name);
-                setEditOpen(true);
-              }}
-              icon={<Icon name="edit" size={17} />}
-            >
-              แก้ไขโปรไฟล์
-            </Button>
+            <div className="hidden shrink-0 sm:block">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setEditName(profile.name);
+                  setEditOpen(true);
+                }}
+                icon={<Icon name="edit" size={17} />}
+              >
+                แก้ไขโปรไฟล์
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="whitespace-nowrap rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
+              {activeGroups} กลุ่ม
+            </span>
+            <span className="whitespace-nowrap rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
+              {totalBills} บิล
+            </span>
+            <span className="whitespace-nowrap rounded-lg bg-surface-container-lowest px-2 py-0.5 text-label-sm text-on-surface-variant">
+              เคลียร์แล้ว {settledCount} ครั้ง
+            </span>
+          </div>
+
+          <div className="absolute right-3 top-3 sm:hidden">
             <IconButton
               icon="edit"
               label="แก้ไขโปรไฟล์"
               variant="secondary"
-              className="shrink-0 sm:hidden"
+              size={18}
               onClick={() => {
                 setEditName(profile.name);
                 setEditOpen(true);
@@ -353,7 +358,7 @@ export function ProfilePage() {
               <ToggleRow
                 icon="chat"
                 title="เตือนผ่าน LINE"
-                description="ส่งสรุปยอดหนี้ทุกวันศุกร์ (กำลังจะเปิดใช้)"
+                description="ส่งสรุปยอดหนี้ทุกวันศุกร์ · เร็วๆ นี้"
                 checked={lineAlerts}
                 onChange={() => {
                   setLineAlerts((value) => !value);
