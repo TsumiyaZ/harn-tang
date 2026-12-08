@@ -15,6 +15,7 @@ import type {
 } from "@/lib/types";
 import { initialsOf, round2, toneForId } from "@/lib/utils";
 import { callRpc, getSupabaseConfig, syncProfile } from "@/lib/supabase";
+import { deletePaymentQr, paymentQrPathFromUrl } from "@/lib/supabase-storage";
 
 interface ProfileRow {
   id: string;
@@ -411,6 +412,18 @@ function sanitizeSlip(slip?: SettlementSlip | null): string | null {
   return sanitizeImageDataUrl(slip?.dataUrl);
 }
 
+/**
+ * Payment QRs live in the `payment-qrs` Storage bucket, but profiles created
+ * before Storage existed still hold base64 data URLs. Accept both and drop
+ * anything that points somewhere else.
+ */
+function sanitizePaymentQr(value?: string | null): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (paymentQrPathFromUrl(trimmed)) return trimmed;
+  return sanitizeImageDataUrl(trimmed);
+}
+
 export async function recordSettlement(
   user: SessionUser,
   input: {
@@ -472,6 +485,11 @@ export async function updateProfileRecord(
 ): Promise<{ profile: Profile; paymentProfile: PaymentProfile }> {
   const state = await loadAppState(user);
   const payment = state.paymentProfile;
+  const previousQr = payment.qrImage ?? null;
+  const nextQr =
+    patch.qrImage === undefined
+      ? previousQr
+      : sanitizePaymentQr(patch.qrImage);
 
   const row = await callRpc<ProfileRow>("ht_update_profile", {
     p_token: token(),
@@ -482,13 +500,17 @@ export async function updateProfileRecord(
     p_bank_name: patch.bank ?? payment.bank,
     p_account_number: patch.accountNumber ?? payment.accountNumber,
     p_account_name: patch.accountName ?? payment.accountName,
-    p_payment_qr_url:
-      patch.qrImage === undefined
-        ? payment.qrImage ?? null
-        : sanitizeImageDataUrl(patch.qrImage),
+    p_payment_qr_url: nextQr,
   });
 
   if (!row) throw new Error("update_profile_failed");
+
+  // Remove the replaced image only after the profile was saved, so a failed
+  // save never leaves the user without a QR.
+  const config = getSupabaseConfig();
+  if (config && previousQr && previousQr !== nextQr) {
+    await deletePaymentQr(config, previousQr);
+  }
 
   return {
     profile: mapProfile(row),

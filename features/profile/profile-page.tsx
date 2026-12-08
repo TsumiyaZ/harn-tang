@@ -15,6 +15,9 @@ import { useToast } from "@/components/ui/toast";
 import { bankOptions } from "@/lib/bank-options";
 import { cn } from "@/lib/utils";
 
+const PAYMENT_QR_MAX_BYTES = 5 * 1024 * 1024;
+const PAYMENT_QR_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
 export function ProfilePage() {
   const router = useRouter();
   const toast = useToast();
@@ -36,8 +39,9 @@ export function ProfilePage() {
   );
   const [accountName, setAccountName] = useState(paymentProfile.accountName);
   const [qrImage, setQrImage] = useState(paymentProfile.qrImage ?? "");
+  const [qrPreview, setQrPreview] = useState("");
+  const [qrFile, setQrFile] = useState<File | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const [decodingQr, setDecodingQr] = useState(false);
   const qrInputRef = useRef<HTMLInputElement>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState(profile.name);
@@ -49,7 +53,12 @@ export function ProfilePage() {
   const bankLabel =
     bankOptions.find((bank) => bank.id === bankId)?.label ?? bankOptions[0].label;
 
-  const hasPaymentInfo = Boolean(promptPay.trim() || accountNumber.trim());
+  const hasPaymentInfo = Boolean(
+    paymentProfile.promptPay.trim() ||
+      paymentProfile.accountNumber.trim() ||
+      paymentProfile.qrImage,
+  );
+  const displayQr = qrPreview || qrImage;
 
   const totalBills = bills.length;
   const activeGroups = groups.filter((group) =>
@@ -62,12 +71,35 @@ export function ProfilePage() {
   async function savePayment(event: FormEvent) {
     event.preventDefault();
     if (savingPayment) return;
-    if (!qrImage && !promptPay.trim() && !accountNumber.trim()) {
+    if (
+      !qrFile &&
+      !qrImage &&
+      !promptPay.trim() &&
+      !accountNumber.trim()
+    ) {
       toast("กรอกพร้อมเพย์ เลขบัญชี หรือเพิ่มรูป QR อย่างน้อยหนึ่งอย่าง", "error");
       return;
     }
     setSavingPayment(true);
     try {
+      let qrUrl = qrImage;
+      if (qrFile) {
+        const form = new FormData();
+        form.append("file", qrFile);
+        const response = await fetch("/api/profile/qr", {
+          method: "POST",
+          body: form,
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          url?: string;
+        };
+        if (!response.ok || !data.url) {
+          toast("อัปโหลดรูป QR ไม่สำเร็จ กรุณาลองใหม่", "error");
+          return;
+        }
+        qrUrl = data.url;
+      }
+
       await updatePaymentProfile({
         method: "bank",
         promptPay: promptPay.trim(),
@@ -75,8 +107,11 @@ export function ProfilePage() {
         bankId,
         accountNumber: accountNumber.trim(),
         accountName: accountName.trim() || profile.name,
-        qrImage,
+        qrImage: qrUrl,
       });
+      setQrImage(qrUrl);
+      setQrFile(null);
+      setQrPreview("");
       setPaymentOpen(false);
       toast("บันทึกข้อมูลการรับเงินเรียบร้อยแล้ว");
     } catch {
@@ -92,6 +127,8 @@ export function ProfilePage() {
     setAccountNumber(paymentProfile.accountNumber);
     setAccountName(paymentProfile.accountName);
     setQrImage(paymentProfile.qrImage ?? "");
+    setQrPreview("");
+    setQrFile(null);
     setPaymentOpen(true);
   }
 
@@ -100,41 +137,28 @@ export function ProfilePage() {
     event.target.value = "";
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast("เลือกไฟล์รูปภาพเท่านั้น", "error");
+    if (!PAYMENT_QR_TYPES.includes(file.type)) {
+      toast("รองรับเฉพาะไฟล์ PNG, JPG หรือ WEBP", "error");
       return;
     }
-    if (file.size > 1_500_000) {
-      toast("รูปใหญ่เกินไป (ไม่เกิน 1.5 MB)", "error");
+    if (file.size > PAYMENT_QR_MAX_BYTES) {
+      toast("รูปใหญ่เกินไป (ไม่เกิน 5 MB)", "error");
       return;
     }
 
-    setDecodingQr(true);
     try {
       const dataUrl = await readFileAsDataUrl(file);
-      setQrImage(dataUrl);
-
-      const { decodeQrImage } = await import("@/lib/qr-decode");
-      const result = await decodeQrImage(dataUrl);
-
-      if (!result) {
-        toast("อ่าน QR จากรูปไม่ได้ ลองใช้รูปที่ชัดขึ้น", "error");
-        return;
-      }
-      if (result.promptPay) {
-        setPromptPay(result.promptPay.promptPayId);
-        if (result.promptPay.accountName) {
-          setAccountName(result.promptPay.accountName);
-        }
-        toast("อ่านพร้อมเพย์จาก QR สำเร็จ");
-      } else {
-        toast("พบ QR แต่ไม่ใช่พร้อมเพย์ กรุณากรอกเลขเอง", "info");
-      }
+      setQrPreview(dataUrl);
+      setQrFile(file);
     } catch {
       toast("อ่านรูป QR ไม่สำเร็จ กรุณาลองใหม่", "error");
-    } finally {
-      setDecodingQr(false);
     }
+  }
+
+  function removeQr() {
+    setQrFile(null);
+    setQrPreview("");
+    setQrImage("");
   }
 
   async function saveProfile() {
@@ -253,7 +277,7 @@ export function ProfilePage() {
                   ช่องทางรับเงินโอน
                 </p>
                 <p className="mt-0.5 truncate text-title-md font-bold">
-                  {bankLabel}
+                  {paymentProfile.bank || bankLabel}
                 </p>
               </div>
               <button
@@ -272,20 +296,20 @@ export function ProfilePage() {
                   พร้อมเพย์ (PromptPay)
                 </p>
                 <p className="money mt-0.5 truncate text-label-lg font-bold">
-                  {promptPay || "-"}
+                  {paymentProfile.promptPay || "-"}
                 </p>
               </div>
               <div>
                 <p className="text-label-sm text-on-primary/75">เลขที่บัญชี</p>
                 <p className="money mt-0.5 truncate text-label-lg font-bold">
-                  {accountNumber || "-"}
+                  {paymentProfile.accountNumber || "-"}
                 </p>
               </div>
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
               <span className="min-w-0 truncate text-label-sm text-on-primary/80">
-                ชื่อบัญชี: {accountName || profile.name}
+                ชื่อบัญชี: {paymentProfile.accountName || profile.name}
               </span>
               <span
                 className={cn(
@@ -308,10 +332,10 @@ export function ProfilePage() {
               onClick={openPaymentSettings}
               className="press mt-3 flex h-12 w-full items-center gap-2.5 rounded-xl border border-on-primary/20 bg-on-primary/10 px-3 text-left transition-colors hover:bg-on-primary/15"
             >
-              {qrImage ? (
+              {paymentProfile.qrImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={qrImage}
+                  src={paymentProfile.qrImage}
                   alt="QR รับเงิน"
                   className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-0.5"
                 />
@@ -322,12 +346,14 @@ export function ProfilePage() {
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-label-md font-semibold">
-                  {qrImage ? "มีรูป QR รับเงินแล้ว" : "เพิ่มรูป QR รับเงิน"}
+                  {paymentProfile.qrImage
+                    ? "มีรูป QR รับเงินแล้ว"
+                    : "เพิ่มรูป QR รับเงิน"}
                 </span>
                 <span className="block truncate text-[11px] leading-tight text-on-primary/70">
-                  {qrImage
+                  {paymentProfile.qrImage
                     ? "แตะเพื่อเปลี่ยนหรือลบรูป"
-                    : "อ่านเลขพร้อมเพย์จากรูปให้อัตโนมัติ"}
+                    : "อัปโหลดรูป QR จากแอปธนาคาร"}
                 </span>
               </span>
               <Icon
@@ -478,7 +504,7 @@ export function ProfilePage() {
         centered
         eyebrow="การรับเงิน"
         title="ตั้งค่าการรับเงิน"
-        description="ใช้สำหรับสร้าง QR ตอนเพื่อนโอนคืน"
+        description="แนบรูป QR หรือกรอกบัญชี/พร้อมเพย์ที่เพื่อนใช้โอนคืน"
         footer={
           <div className="flex gap-2">
             <Button
@@ -494,7 +520,7 @@ export function ProfilePage() {
               form="payment-form"
               fullWidth
               loading={savingPayment}
-              disabled={savingPayment || decodingQr}
+              disabled={savingPayment}
               icon={<Icon name="save" size={18} />}
             >
               บันทึกข้อมูล
@@ -503,15 +529,15 @@ export function ProfilePage() {
         }
       >
         <form id="payment-form" onSubmit={savePayment} className="space-y-4">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-label-lg font-semibold text-text-primary">
-                รูป QR รับเงิน
+                รูป QR รับเงินของฉัน
               </p>
-              {qrImage && (
+              {displayQr && (
                 <button
                   type="button"
-                  onClick={() => setQrImage("")}
+                  onClick={removeQr}
                   className="press rounded-lg px-2 py-1 text-label-sm font-semibold text-you-owe transition-colors hover:bg-you-owe/10"
                 >
                   ลบรูป
@@ -519,42 +545,42 @@ export function ProfilePage() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => qrInputRef.current?.click()}
-              disabled={decodingQr}
-              className="press flex min-h-16 w-full items-center gap-3 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/50 px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/30 disabled:opacity-60"
-            >
-              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border-subtle bg-white text-primary">
-                {qrImage ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+            {displayQr ? (
+              <div className="space-y-2">
+                <div className="grid place-items-center rounded-xl border border-border-subtle bg-white p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={qrImage}
-                    alt="QR รับเงิน"
-                    className="h-full w-full object-contain"
+                    src={displayQr}
+                    alt="รูป QR รับเงิน"
+                    className="max-h-56 w-auto max-w-full object-contain"
                   />
-                ) : (
+                </div>
+                <button
+                  type="button"
+                  onClick={() => qrInputRef.current?.click()}
+                  className="press flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-container-lowest px-3 text-label-md font-semibold text-text-primary transition-colors hover:border-primary/40 hover:bg-surface-container-low"
+                >
+                  <Icon name="upload" size={17} className="text-primary" />
+                  เปลี่ยนรูป QR
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => qrInputRef.current?.click()}
+                className="press flex min-h-24 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/50 px-4 py-4 text-center transition-colors hover:border-primary/40 hover:bg-primary-fixed/30"
+              >
+                <span className="grid h-11 w-11 place-items-center rounded-full bg-primary-fixed text-primary">
                   <Icon name="qr_code_2" size={24} />
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-label-md font-semibold text-text-primary">
-                  {decodingQr
-                    ? "กำลังอ่าน QR..."
-                    : qrImage
-                      ? "แตะเพื่อเปลี่ยนรูป QR"
-                      : "แตะเพื่ออัปโหลดรูป QR"}
                 </span>
-                <span className="block text-label-sm leading-relaxed text-text-muted">
-                  ระบบจะอ่านเลขพร้อมเพย์ให้อัตโนมัติ
+                <span className="text-label-md font-semibold text-text-primary">
+                  อัปโหลดรูป QR รับเงิน
                 </span>
-              </span>
-              <Icon
-                name={decodingQr ? "hourglass_top" : "upload"}
-                size={18}
-                className="shrink-0 text-text-muted"
-              />
-            </button>
+                <span className="text-label-sm leading-relaxed text-text-muted">
+                  ใช้รูป QR จากแอปธนาคารหรือพร้อมเพย์
+                </span>
+              </button>
+            )}
 
             <input
               ref={qrInputRef}
@@ -563,6 +589,9 @@ export function ProfilePage() {
               className="hidden"
               onChange={handleQrFile}
             />
+            <p className="text-label-sm text-text-muted">
+              รองรับไฟล์ PNG, JPG หรือ WEBP ขนาดไม่เกิน 5 MB
+            </p>
           </div>
 
           <Field

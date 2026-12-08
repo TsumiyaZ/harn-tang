@@ -1,15 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Member, PaymentProfile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { MoneyInput } from "@/components/ui/form";
 import { Icon } from "@/components/ui/icon";
-import { PromptPayQr } from "@/components/ui/promptpay-qr";
 import { useToast } from "@/components/ui/toast";
-import { buildPromptPayPayload } from "@/lib/promptpay";
 import { cn, thb } from "@/lib/utils";
 import type { SettlementSlip } from "@/lib/app-data";
+
+type ChannelTab = "qr" | "account";
 
 export function SettleCard({
   other,
@@ -30,39 +30,61 @@ export function SettleCard({
   const due = Math.abs(balance);
   const [amount, setAmount] = useState(String(due));
   const [slip, setSlip] = useState<SettlementSlip | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<ChannelTab>("qr");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const recipient = paying ? other.payment : paymentProfile;
   const promptPayId = recipient?.promptPay?.trim() ?? "";
-  const account =
-    recipient?.promptPay?.trim() ||
-    recipient?.accountNumber?.trim() ||
-    "";
+  const accountNumber = recipient?.accountNumber?.trim() ?? "";
+  const qrUrl = recipient?.qrImage?.trim() ?? "";
+  const bankName = recipient?.bank?.trim() || "ไม่ระบุธนาคาร";
   const accountName = paying
     ? recipient?.accountName?.trim() || other.name
     : recipient?.accountName?.trim() || "คุณ";
-  const bankName = recipient?.bank?.trim() || "พร้อมเพย์";
 
-  const qrPayload = promptPayId
-    ? buildPromptPayPayload({
-        promptPay: promptPayId,
-        amount: Number(amount) > 0 ? Number(amount) : due,
-      })
-    : null;
+  const hasQr = Boolean(qrUrl);
+  const hasAccount = Boolean(promptPayId || accountNumber);
+  const hasChannel = hasQr || hasAccount;
+  const showTabs = hasQr && hasAccount;
+  const activeTab: ChannelTab = hasQr && hasAccount ? tab : hasQr ? "qr" : "account";
+  const recipientLabel = paying ? other.name : "คุณ";
 
-  async function copyAccount() {
-    if (!account) {
-      toast("เพื่อนยังไม่ได้ตั้งค่าช่องทางรับเงิน", "error");
-      return;
-    }
+  async function copyValue(key: string, value: string) {
+    if (!value) return;
     try {
-      await navigator.clipboard.writeText(account);
-      setCopied(true);
-      toast("คัดลอกเลขบัญชีแล้ว");
-      setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      toast("คัดลอกแล้ว");
+      setTimeout(() => setCopiedKey((current) => (current === key ? null : current)), 1800);
     } catch {
       toast("คัดลอกไม่สำเร็จ ลองคัดลอกด้วยมืออีกครั้ง", "error");
+    }
+  }
+
+  async function downloadQr() {
+    if (!qrUrl) return;
+    try {
+      const response = await fetch(qrUrl, { cache: "no-store" });
+      if (!response.ok) throw new Error("download_failed");
+      const blob = await response.blob();
+      const extension =
+        blob.type === "image/jpeg"
+          ? "jpg"
+          : blob.type === "image/webp"
+            ? "webp"
+            : "png";
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = `promptpay-qr-${accountName}.${extension}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(href);
+      toast("บันทึกรูป QR แล้ว");
+    } catch {
+      toast("บันทึกรูปไม่สำเร็จ แตะค้างที่รูปเพื่อบันทึกแทน", "error");
     }
   }
 
@@ -108,7 +130,7 @@ export function SettleCard({
     <div className="space-y-5 rounded-2xl border border-border-subtle bg-surface-container-lowest p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] md:p-6">
       <div className="flex flex-col items-center gap-1 border-b border-border-subtle pb-4 text-center">
         <span className="mb-1 rounded-full bg-primary-fixed px-3 py-1 text-label-md font-semibold text-primary">
-          {groupName ? `${groupName} · PromptPay` : "PromptPay Settle Up"}
+          {groupName ? `${groupName} · ชำระหนี้` : "ชำระหนี้"}
         </span>
         <h2 className="text-headline-sm text-text-primary">
           {paying ? `โอนจ่ายให้ ${other.name}` : `รับเงินจาก ${other.name}`}
@@ -123,61 +145,125 @@ export function SettleCard({
         </p>
       </div>
 
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-border-subtle bg-surface-card p-4">
-        <div className="flex items-center gap-2 text-label-lg font-semibold text-primary">
-          <Icon name="qr_code_2" size={20} />
-          <span>
-            {paying
-              ? `สแกน QR พร้อมเพย์ของ ${other.name}`
-              : "ให้เพื่อนสแกน QR พร้อมเพย์ของคุณ"}
-          </span>
-        </div>
-        {qrPayload ? (
-          <>
-            <PromptPayQr
-              payload={qrPayload}
-              label={`พร้อมเพย์ ${accountName}`}
-              className="h-44 w-44"
-            />
-            <p className="text-center text-label-md text-on-surface-variant">
-              ยอดเงินถูกระบุอัตโนมัติใน QR Code แล้ว · {bankName} · {accountName}
-            </p>
-          </>
-        ) : (
-          <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-border-subtle bg-surface-container-lowest px-4 py-6 text-center">
-            <Icon name="qr_code_2" size={30} className="text-outline" />
-            <p className="text-label-md leading-relaxed text-on-surface-variant">
-              {paying
-                ? `${other.name} ยังไม่ได้ตั้งค่าพร้อมเพย์`
-                : "คุณยังไม่ได้ตั้งค่าพร้อมเพย์"}
-              <br />
-              ใช้เลขบัญชีด้านล่างโอนได้เลย
-            </p>
+      {hasChannel ? (
+        <div className="space-y-3 rounded-2xl border border-border-subtle bg-surface-card p-4">
+          <div className="flex items-center gap-2 text-label-lg font-semibold text-primary">
+            <Icon name="account_balance_wallet" size={20} />
+            <span>ช่องทางรับเงินของ{recipientLabel}</span>
           </div>
-        )}
 
-        <button
-          type="button"
-          onClick={copyAccount}
-          className={cn(
-            "press flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border bg-surface-container-lowest px-4 py-2.5 text-label-lg font-semibold transition-all",
-            copied
-              ? "border-owed-to-you text-owed-to-you"
-              : "border-border-subtle text-text-primary hover:border-primary/40 hover:bg-surface-container-low",
+          {showTabs ? (
+            <div
+              role="tablist"
+              aria-label="ช่องทางการโอน"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-surface-container-lowest p-1"
+            >
+              <TabButton
+                active={activeTab === "qr"}
+                icon="qr_code_2"
+                onClick={() => setTab("qr")}
+              >
+                สแกน QR Code
+              </TabButton>
+              <TabButton
+                active={activeTab === "account"}
+                icon="account_balance"
+                onClick={() => setTab("account")}
+              >
+                บัญชี / พร้อมเพย์
+              </TabButton>
+            </div>
+          ) : null}
+
+          {activeTab === "qr" ? (
+            <div className="space-y-3">
+              <div className="grid place-items-center rounded-2xl border border-border-subtle bg-white p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qrUrl}
+                  alt={`รูป QR รับเงินของ ${paying ? other.name : accountName}`}
+                  className="h-auto max-h-64 w-auto max-w-full object-contain"
+                />
+              </div>
+              <p className="text-center text-label-md text-on-surface-variant">
+                ยอดที่ต้องโอน {thb(due, { decimals: due % 1 !== 0 })} · สแกนด้วยแอปธนาคารเพื่อจ่ายให้{" "}
+                {paying ? other.name : "คุณ"}
+              </p>
+              <button
+                type="button"
+                onClick={downloadQr}
+                className="press flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-container-lowest px-4 py-2.5 text-label-lg font-semibold text-text-primary transition-all hover:border-primary/40 hover:bg-surface-container-low"
+              >
+                <Icon name="download" size={18} className="text-primary" />
+                บันทึกรูป QR
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between rounded-xl bg-primary-fixed px-3 py-2">
+                <span className="text-label-md font-semibold text-primary">
+                  ยอดที่ต้องโอน
+                </span>
+                <span className="money text-title-md font-bold text-primary">
+                  {thb(due, { decimals: due % 1 !== 0 })}
+                </span>
+              </div>
+
+              {accountNumber ? (
+                <>
+                  <InfoRow
+                    icon="account_balance"
+                    label="ธนาคาร"
+                    value={bankName}
+                  />
+                  <InfoRow
+                    icon="badge"
+                    label="ชื่อบัญชี"
+                    value={accountName}
+                  />
+                  <InfoRow
+                    icon="account_balance_wallet"
+                    label="เลขที่บัญชี"
+                    value={accountNumber}
+                    copied={copiedKey === "account"}
+                    onCopy={() => copyValue("account", accountNumber)}
+                  />
+                </>
+              ) : null}
+
+              {promptPayId ? (
+                <InfoRow
+                  icon="smartphone"
+                  label="พร้อมเพย์"
+                  value={promptPayId}
+                  copied={copiedKey === "promptpay"}
+                  onCopy={() => copyValue("promptpay", promptPayId)}
+                />
+              ) : null}
+
+              {!accountNumber && !promptPayId ? (
+                <p className="rounded-xl border border-dashed border-border-subtle bg-surface-container-lowest px-4 py-4 text-center text-label-md text-on-surface-variant">
+                  {recipientLabel}ไม่ได้ระบุเลขบัญชีหรือพร้อมเพย์
+                </p>
+              ) : null}
+            </div>
           )}
-        >
-          <Icon
-            name={copied ? "check" : "content_copy"}
-            size={18}
-            className={copied ? "text-owed-to-you" : "text-primary"}
-          />
-          {copied
-            ? `คัดลอกแล้ว (${account})`
-            : account
-              ? `คัดลอกเลขบัญชี (${account})`
-              : "ยังไม่มีช่องทางรับเงิน"}
-        </button>
-      </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-50 px-4 py-6 text-center dark:border-amber-400/30 dark:bg-amber-400/10">
+          <Icon name="error" size={28} className="text-amber-600 dark:text-amber-400" />
+          <p className="text-label-lg font-semibold text-amber-900 dark:text-amber-200">
+            {paying
+              ? "เจ้าหนี้ยังไม่ได้ตั้งค่าช่องทางรับเงิน"
+              : "คุณยังไม่ได้ตั้งค่าช่องทางรับเงิน"}
+          </p>
+          <p className="text-label-md leading-relaxed text-amber-800/80 dark:text-amber-200/70">
+            {paying
+              ? `ติดต่อ ${other.name} โดยตรงเพื่อขอเลขบัญชีหรือพร้อมเพย์ แล้วค่อยกลับมายืนยันการจ่าย`
+              : "เพิ่มรูป QR หรือเลขบัญชีได้ที่หน้าโปรไฟล์ เพื่อให้เพื่อนโอนคืนได้ง่ายขึ้น"}
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -251,6 +337,79 @@ export function SettleCard({
       >
         {paying ? "ยืนยันการจ่ายหนี้" : "ยืนยันว่าได้รับเงินแล้ว"}
       </Button>
+    </div>
+  );
+}
+
+function TabButton({
+  active,
+  icon,
+  children,
+  onClick,
+}: {
+  active: boolean;
+  icon: string;
+  children: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-label-md font-semibold transition-colors",
+        active
+          ? "bg-surface-card text-primary shadow-sm"
+          : "text-on-surface-variant hover:text-text-primary",
+      )}
+    >
+      <Icon name={icon} size={16} />
+      {children}
+    </button>
+  );
+}
+
+function InfoRow({
+  icon,
+  label,
+  value,
+  copied,
+  onCopy,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  copied?: boolean;
+  onCopy?: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border border-border-subtle bg-surface-container-lowest px-3 py-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-fixed text-primary">
+        <Icon name={icon} size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-label-sm text-on-surface-variant">{label}</p>
+        <p className="money truncate text-label-lg font-semibold text-text-primary">
+          {value}
+        </p>
+      </div>
+      {onCopy ? (
+        <button
+          type="button"
+          onClick={onCopy}
+          className={cn(
+            "press flex min-h-9 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-label-sm font-semibold transition-colors",
+            copied
+              ? "border-owed-to-you/40 bg-owed-to-you/10 text-owed-to-you"
+              : "border-border-subtle text-primary hover:bg-primary-fixed/40",
+          )}
+        >
+          <Icon name={copied ? "check" : "content_copy"} size={15} />
+          {copied ? "คัดลอกแล้ว" : "คัดลอก"}
+        </button>
+      ) : null}
     </div>
   );
 }
