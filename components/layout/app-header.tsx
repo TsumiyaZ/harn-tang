@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Brand } from "./brand";
-import { DesktopNav } from "./desktop-nav";
+import { DesktopNav, DesktopProfile } from "./desktop-nav";
 
 interface AppHeaderProps {
   variant?: "brand" | "back";
@@ -93,6 +93,16 @@ export function AppHeader({
               <Icon name="notifications" size={22} />
               <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-you-owe ring-2 ring-surface" />
             </button>
+          )}
+
+          {showDesktopNav && (
+            <>
+              <span
+                aria-hidden="true"
+                className="mx-1 hidden h-6 w-px shrink-0 bg-border-subtle md:block"
+              />
+              <DesktopProfile active={active} />
+            </>
           )}
         </div>
       </div>

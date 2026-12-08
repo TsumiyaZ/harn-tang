@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
+import { SnowfallOverlay } from "@/components/effects/snowfall";
 import { ToastProvider } from "@/components/ui/toast";
 import { themeInitScript } from "@/lib/theme";
 
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AppProvider>
           <ToastProvider>{children}</ToastProvider>
         </AppProvider>
+        <SnowfallOverlay />
       </body>
     </html>
   );
