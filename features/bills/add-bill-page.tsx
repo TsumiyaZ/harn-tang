@@ -127,6 +127,11 @@ function AddBillForm({ group }: { group: Group }) {
   const [source, setSource] = useState<BillSource>("manual");
   const [scanning, setScanning] = useState(false);
   const [billImageFile, setBillImageFile] = useState<File | null>(null);
+  const [billPhotoUrl, setBillPhotoUrl] = useState<string | null>(null);
+  const [billPhotoOpen, setBillPhotoOpen] = useState(false);
+  const [scannedReceiptFile, setScannedReceiptFile] = useState<File | null>(
+    null,
+  );
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(
     null,
   );
@@ -134,11 +139,13 @@ function AddBillForm({ group }: { group: Group }) {
     null,
   );
   const previewUrlsRef = useRef<{
-    committed: string | null;
+    receipt: string | null;
     pending: string | null;
+    eventPhoto: string | null;
   }>({
-    committed: null,
+    receipt: null,
     pending: null,
+    eventPhoto: null,
   });
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
   const [scannedReceiptTotal, setScannedReceiptTotal] = useState<number | null>(
@@ -152,8 +159,9 @@ function AddBillForm({ group }: { group: Group }) {
   useEffect(() => {
     const urls = previewUrlsRef.current;
     return () => {
-      if (urls.committed) URL.revokeObjectURL(urls.committed);
+      if (urls.receipt) URL.revokeObjectURL(urls.receipt);
       if (urls.pending) URL.revokeObjectURL(urls.pending);
+      if (urls.eventPhoto) URL.revokeObjectURL(urls.eventPhoto);
     };
   }, []);
 
@@ -263,13 +271,23 @@ function AddBillForm({ group }: { group: Group }) {
   }
 
   function clearBillImage() {
-    if (previewUrlsRef.current.committed) {
-      URL.revokeObjectURL(previewUrlsRef.current.committed);
-      previewUrlsRef.current.committed = null;
+    if (previewUrlsRef.current.eventPhoto) {
+      URL.revokeObjectURL(previewUrlsRef.current.eventPhoto);
+      previewUrlsRef.current.eventPhoto = null;
     }
     setBillImageFile(null);
-    setReceiptPreviewUrl(null);
-    setReceiptPreviewOpen(false);
+    setBillPhotoUrl(null);
+    setBillPhotoOpen(false);
+  }
+
+  function applyBillPhoto(file: File) {
+    if (previewUrlsRef.current.eventPhoto) {
+      URL.revokeObjectURL(previewUrlsRef.current.eventPhoto);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    previewUrlsRef.current.eventPhoto = nextUrl;
+    setBillImageFile(file);
+    setBillPhotoUrl(nextUrl);
   }
 
   function handleBillPhotoChange(event: ChangeEvent<HTMLInputElement>) {
@@ -286,13 +304,13 @@ function AddBillForm({ group }: { group: Group }) {
       return;
     }
 
-    if (previewUrlsRef.current.committed) {
-      URL.revokeObjectURL(previewUrlsRef.current.committed);
-    }
-    const nextUrl = URL.createObjectURL(file);
-    previewUrlsRef.current.committed = nextUrl;
-    setBillImageFile(file);
-    setReceiptPreviewUrl(nextUrl);
+    applyBillPhoto(file);
+  }
+
+  function useScannedReceiptAsPhoto() {
+    if (!scannedReceiptFile) return;
+    applyBillPhoto(scannedReceiptFile);
+    toast("นำรูปใบเสร็จมาใช้เป็นรูปบิลแล้ว", "info");
   }
 
   async function handleReceiptFile(event: ChangeEvent<HTMLInputElement>) {
@@ -363,13 +381,13 @@ function AddBillForm({ group }: { group: Group }) {
         participantIds: [...group.memberIds],
       }));
 
-      if (previewUrlsRef.current.committed) {
-        URL.revokeObjectURL(previewUrlsRef.current.committed);
+      if (previewUrlsRef.current.receipt) {
+        URL.revokeObjectURL(previewUrlsRef.current.receipt);
       }
-      previewUrlsRef.current.committed = nextPreview;
+      previewUrlsRef.current.receipt = nextPreview;
       previewUrlsRef.current.pending = null;
       setReceiptPreviewUrl(nextPreview);
-      setBillImageFile(
+      setScannedReceiptFile(
         ["image/png", "image/jpeg", "image/webp"].includes(prepared.type)
           ? prepared
           : null,
@@ -408,7 +426,12 @@ function AddBillForm({ group }: { group: Group }) {
   }
 
   function resetManual() {
-    clearBillImage();
+    if (previewUrlsRef.current.receipt) {
+      URL.revokeObjectURL(previewUrlsRef.current.receipt);
+      previewUrlsRef.current.receipt = null;
+    }
+    setReceiptPreviewUrl(null);
+    setScannedReceiptFile(null);
     setTitle("");
     setIcon("receipt_long");
     setItems([]);
@@ -749,83 +772,100 @@ function AddBillForm({ group }: { group: Group }) {
                 </div>
               </div>
 
-              <div className="space-y-2 border-t border-border-subtle/80 pt-4">
+              <div className="space-y-2.5 border-t border-border-subtle/80 pt-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-label-lg font-medium text-text-primary">
-                    รูปบิล / ใบเสร็จ{" "}
-                    <span className="font-normal text-text-muted">(ไม่บังคับ)</span>
-                  </p>
-                  {receiptPreviewUrl && (
+                  <div>
+                    <p className="text-label-lg font-medium text-text-primary">
+                      รูปเหตุการณ์ / บรรยากาศ{" "}
+                      <span className="font-normal text-text-muted">
+                        (ไม่บังคับ)
+                      </span>
+                    </p>
+                    <p className="text-label-sm text-text-muted">
+                      แนบรูปหมูกระทะ รูปฮาๆ กับเพื่อน หรือรูปใบเสร็จเก็บไว้ดูในบิลนี้
+                    </p>
+                  </div>
+                  {billPhotoUrl && (
                     <button
                       type="button"
                       onClick={clearBillImage}
-                      className="press rounded-lg px-2 py-1 text-label-sm font-semibold text-you-owe hover:bg-you-owe/10"
+                      className="press shrink-0 rounded-lg px-2 py-1 text-label-sm font-semibold text-you-owe hover:bg-you-owe/10"
                     >
                       ลบรูป
                     </button>
                   )}
                 </div>
 
-                {receiptPreviewUrl ? (
-                  <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface-container-low/50 p-2.5">
+                {billPhotoUrl ? (
+                  <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-container-low/40">
                     <button
                       type="button"
-                      onClick={() => setReceiptPreviewOpen(true)}
-                      aria-label="ดูรูปบิลเต็มจอ"
-                      className="press h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border-subtle bg-white"
+                      onClick={() => setBillPhotoOpen(true)}
+                      aria-label="ดูรูปเหตุการณ์ขนาดเต็ม"
+                      className="press ring-focus block w-full overflow-hidden bg-surface-container-low"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={receiptPreviewUrl}
-                        alt="รูปประกอบบิล"
-                        className="h-full w-full object-cover"
+                        src={billPhotoUrl}
+                        alt="รูปเหตุการณ์ประกอบบิล"
+                        className="h-48 w-full object-cover sm:h-56"
                       />
                     </button>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-label-md font-semibold text-text-primary">
-                        แนบรูปบิลแล้ว
-                      </p>
-                      <p className="text-label-sm text-text-muted">
-                        เพื่อนทุกคนในกลุ่มจะเห็นรูปนี้ในรายละเอียดบิล
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setReceiptPreviewOpen(true)}
-                      >
-                        ดูรูป
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => billPhotoInputRef.current?.click()}
-                      >
-                        เปลี่ยน
-                      </Button>
+                    <div className="flex items-center justify-between gap-2 border-t border-border-subtle/80 bg-surface-container-lowest px-3 py-2">
+                      <span className="truncate text-label-sm text-text-muted">
+                        เพื่อนในกลุ่มจะเห็นรูปนี้บนหน้าบิล
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setBillPhotoOpen(true)}
+                        >
+                          ดูเต็มจอ
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => billPhotoInputRef.current?.click()}
+                        >
+                          เปลี่ยนรูป
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => billPhotoInputRef.current?.click()}
-                    className="press ring-focus flex min-h-14 w-full items-center gap-3 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-3.5 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
-                  >
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-container-lowest text-primary">
-                      <Icon name="add_photo_alternate" size={20} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-label-md font-semibold text-text-primary">
-                        เพิ่มรูปบิลหรือรูปอาหาร
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => billPhotoInputRef.current?.click()}
+                      className="press ring-focus flex min-h-20 w-full items-center gap-3.5 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
+                    >
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container-lowest text-primary">
+                        <Icon name="add_photo_alternate" size={22} />
                       </span>
-                      <span className="block text-label-sm text-text-muted">
-                        รองรับ PNG, JPG, WEBP · แสดงให้เพื่อนดูในหน้าบิล
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-label-md font-semibold text-text-primary">
+                          ถ่ายรูปหรือเลือกรูปเหตุการณ์ตอนนั้น
+                        </span>
+                        <span className="block text-label-sm text-text-muted">
+                          เช่น รูปเตาหมูกระทะ รูปกับแก๊งเพื่อน · PNG, JPG, WEBP
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+
+                    {scannedReceiptFile && (
+                      <button
+                        type="button"
+                        onClick={useScannedReceiptAsPhoto}
+                        className="press ring-focus inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-container-lowest px-3 text-label-sm font-medium text-on-surface-variant transition-colors hover:border-primary/35 hover:text-primary md:min-h-8"
+                      >
+                        <Icon name="receipt_long" size={15} />
+                        ใช้รูปใบเสร็จที่สแกนไว้เป็นรูปบิลแทน
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1350,9 +1390,9 @@ function AddBillForm({ group }: { group: Group }) {
           onClose={() => setReceiptPreviewOpen(false)}
           centered
           size="md"
-          eyebrow={source === "ai" ? "ใบเสร็จที่สแกน" : "รูปประกอบบิล"}
-          title={title || "รูปบิล"}
-          description="รูปนี้จะถูกบันทึกไปพร้อมบิลให้เพื่อนในกลุ่มดูได้"
+          eyebrow="ใบเสร็จที่สแกน"
+          title={title || "รูปใบเสร็จ"}
+          description="ใช้เทียบรายการและราคากับข้อมูลที่ AI แยกออกมา"
           footer={
             <div className="flex gap-2.5">
               <Button
@@ -1360,12 +1400,11 @@ function AddBillForm({ group }: { group: Group }) {
                 fullWidth
                 onClick={() => {
                   setReceiptPreviewOpen(false);
-                  if (source === "ai") openReceiptPicker();
-                  else billPhotoInputRef.current?.click();
+                  openReceiptPicker();
                 }}
                 icon={<Icon name="photo_camera" size={18} />}
               >
-                {source === "ai" ? "สแกนบิลใหม่" : "เปลี่ยนรูป"}
+                สแกนบิลใหม่
               </Button>
               <Button fullWidth onClick={() => setReceiptPreviewOpen(false)}>
                 ปิด
@@ -1378,6 +1417,45 @@ function AddBillForm({ group }: { group: Group }) {
             <img
               src={receiptPreviewUrl}
               alt="รูปใบเสร็จที่สแกน"
+              className="max-h-[65vh] w-auto max-w-full rounded-lg object-contain"
+            />
+          </div>
+        </Modal>
+      )}
+
+      {billPhotoOpen && billPhotoUrl && (
+        <Modal
+          open
+          onClose={() => setBillPhotoOpen(false)}
+          centered
+          size="md"
+          eyebrow="รูปเหตุการณ์"
+          title={title || "รูปเหตุการณ์ประกอบบิล"}
+          description="รูปนี้จะแสดงให้เพื่อนในกลุ่มดูร่วมกันในหน้าบิล"
+          footer={
+            <div className="flex gap-2.5">
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setBillPhotoOpen(false);
+                  billPhotoInputRef.current?.click();
+                }}
+                icon={<Icon name="add_photo_alternate" size={18} />}
+              >
+                เปลี่ยนรูป
+              </Button>
+              <Button fullWidth onClick={() => setBillPhotoOpen(false)}>
+                ปิด
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid place-items-center overflow-hidden rounded-xl bg-surface-container-low p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={billPhotoUrl}
+              alt="รูปเหตุการณ์ประกอบบิล"
               className="max-h-[65vh] w-auto max-w-full rounded-lg object-contain"
             />
           </div>

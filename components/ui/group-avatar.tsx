@@ -1,11 +1,12 @@
 import { cn } from "@/lib/utils";
 
 const sizeStyles = {
-  xs: "h-5 w-5 rounded-md text-xs",
-  sm: "h-9 w-9 rounded-lg text-lg",
-  md: "h-11 w-11 rounded-xl text-xl",
-  lg: "h-12 w-12 rounded-xl text-2xl",
-  xl: "h-14 w-14 rounded-2xl text-3xl",
+  xs: "h-6 w-6 rounded-md text-xs",
+  sm: "h-10 w-10 rounded-xl text-lg",
+  md: "h-14 w-14 rounded-xl text-2xl",
+  lg: "h-16 w-16 rounded-2xl text-3xl",
+  xl: "h-20 w-20 rounded-2xl text-4xl",
+  "2xl": "h-20 w-20 sm:h-24 sm:w-24 rounded-2xl text-4xl",
 };
 
 export function GroupAvatar({

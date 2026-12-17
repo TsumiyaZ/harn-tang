@@ -11,6 +11,7 @@ import { AvatarStack } from "@/components/ui/avatar";
 import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { InviteSheet } from "./invite-sheet";
 import { groupNet, groupTotal } from "@/lib/finance";
@@ -37,6 +38,7 @@ export function GroupPage({
     joinGroup,
   } = useApp();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [groupPhotoOpen, setGroupPhotoOpen] = useState(false);
 
   const group = groupById(groupId);
 
@@ -120,13 +122,29 @@ export function GroupPage({
           className="animate-fade-up rounded-2xl border border-border-subtle bg-surface-container-lowest p-5"
         >
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3.5">
-              <GroupAvatar
-                emoji={group.emoji}
-                imageUrl={group.imageUrl}
-                name={group.name}
-                size="lg"
-              />
+            <div className="flex min-w-0 items-center gap-4">
+              {group.imageUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setGroupPhotoOpen(true)}
+                  aria-label="ดูรูปกลุ่มขนาดเต็ม"
+                  className="press ring-focus shrink-0 rounded-2xl"
+                >
+                  <GroupAvatar
+                    emoji={group.emoji}
+                    imageUrl={group.imageUrl}
+                    name={group.name}
+                    size="2xl"
+                  />
+                </button>
+              ) : (
+                <GroupAvatar
+                  emoji={group.emoji}
+                  imageUrl={group.imageUrl}
+                  name={group.name}
+                  size="2xl"
+                />
+              )}
               <div className="min-w-0">
                 <p className="text-label-md text-text-muted">
                   สถานะของคุณในกลุ่มนี้
@@ -236,15 +254,17 @@ export function GroupPage({
                     <div className="flex min-w-0 items-center gap-3.5">
                       <span
                         className={cn(
-                          "grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-container-low text-on-surface-variant",
-                          bill.imageUrl && "border border-border-subtle",
+                          "grid shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-container-low text-on-surface-variant",
+                          bill.imageUrl
+                            ? "h-16 w-16 border border-border-subtle sm:h-16 sm:w-20"
+                            : "h-11 w-11",
                         )}
                       >
                         {bill.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={bill.imageUrl}
-                            alt={`รูปบิล ${bill.title}`}
+                            alt={`รูปเหตุการณ์ ${bill.title}`}
                             loading="lazy"
                             className="h-full w-full object-cover"
                           />
@@ -313,6 +333,31 @@ export function GroupPage({
         group={group}
         members={groupMembers}
       />
+
+      {groupPhotoOpen && group.imageUrl && (
+        <Modal
+          open
+          onClose={() => setGroupPhotoOpen(false)}
+          centered
+          size="md"
+          eyebrow="รูปกลุ่ม"
+          title={group.name}
+          footer={
+            <Button fullWidth onClick={() => setGroupPhotoOpen(false)}>
+              ปิด
+            </Button>
+          }
+        >
+          <div className="grid place-items-center overflow-hidden rounded-xl bg-surface-container-low p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={group.imageUrl}
+              alt={`รูปกลุ่ม ${group.name}`}
+              className="max-h-[70vh] w-auto max-w-full rounded-lg object-contain"
+            />
+          </div>
+        </Modal>
+      )}
     </AppShell>
   );
 }

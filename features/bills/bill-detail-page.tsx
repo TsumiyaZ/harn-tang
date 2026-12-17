@@ -148,6 +148,26 @@ function BillDetail({ bill }: { bill: Bill }) {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left: Receipt Card */}
           <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest lg:col-span-7">
+            {bill.imageUrl && (
+              <button
+                type="button"
+                onClick={() => setPhotoOpen(true)}
+                aria-label="ดูรูปเหตุการณ์ขนาดเต็ม"
+                className="press ring-focus group relative block w-full overflow-hidden border-b border-border-subtle bg-surface-container-low"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={bill.imageUrl}
+                  alt={`รูปเหตุการณ์ ${bill.title}`}
+                  className="max-h-80 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] sm:max-h-96"
+                />
+                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-slate-950/65 px-3 py-1 text-label-sm font-medium text-white backdrop-blur-sm">
+                  <Icon name="zoom_in" size={15} />
+                  ดูรูปเต็ม
+                </span>
+              </button>
+            )}
+
             <div className="border-b border-border-subtle p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -295,35 +315,6 @@ function BillDetail({ bill }: { bill: Bill }) {
                   <p className="text-body-md leading-relaxed text-on-surface-variant">
                     {bill.note}
                   </p>
-                </div>
-              )}
-
-              {bill.imageUrl && (
-                <div className="space-y-2 border-t border-border-subtle/80 pt-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-label-md font-semibold text-text-primary">
-                      รูปบิล / ใบเสร็จ
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPhotoOpen(true)}
-                      className="press text-label-sm font-semibold text-primary hover:underline"
-                    >
-                      ดูขนาดเต็ม
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoOpen(true)}
-                    className="press ring-focus block w-full overflow-hidden rounded-xl border border-border-subtle bg-surface-container-low/50"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={bill.imageUrl}
-                      alt={`รูปบิล ${bill.title}`}
-                      className="max-h-72 w-full object-contain"
-                    />
-                  </button>
                 </div>
               )}
             </div>
@@ -488,7 +479,7 @@ function BillDetail({ bill }: { bill: Bill }) {
           onClose={() => setPhotoOpen(false)}
           centered
           size="lg"
-          eyebrow="รูปบิล / ใบเสร็จ"
+          eyebrow="รูปเหตุการณ์"
           title={bill.title}
           footer={
             <Button fullWidth onClick={() => setPhotoOpen(false)}>
@@ -500,8 +491,8 @@ function BillDetail({ bill }: { bill: Bill }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={bill.imageUrl}
-              alt={`รูปบิล ${bill.title}`}
-              className="max-h-[70vh] w-auto max-w-full rounded-lg object-contain"
+              alt={`รูปเหตุการณ์ ${bill.title}`}
+              className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain"
             />
           </div>
         </Modal>

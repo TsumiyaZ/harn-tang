@@ -3,7 +3,6 @@
 import Link from "next/link";
 import type { Group, Member } from "@/lib/types";
 import { AvatarStack } from "@/components/ui/avatar";
-import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
 import { cn, thb } from "@/lib/utils";
 
@@ -26,17 +25,29 @@ export function GroupCard({
     <Link
       href={`/groups/${group.id}`}
       onClick={onOpen}
-      className="card-hover animate-fade-up group flex flex-col justify-between gap-4 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 md:p-5"
+      className="card-hover animate-fade-up group flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest"
       style={{ animationDelay: `${Math.min(index, 6) * 35}ms` }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <GroupAvatar
-            emoji={group.emoji}
-            imageUrl={group.imageUrl}
-            name={group.name}
-            size="md"
+      <div className="relative h-40 w-full overflow-hidden border-b border-border-subtle/70 bg-surface-container-low sm:h-44">
+        {group.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={group.imageUrl}
+            alt={`รูปกลุ่ม ${group.name}`}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
+        ) : (
+          <div className="grid h-full w-full place-items-center">
+            <span aria-hidden="true" className="text-5xl leading-none">
+              {group.emoji}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="truncate text-title-md font-semibold text-text-primary">
               {group.name}
@@ -45,17 +56,17 @@ export function GroupCard({
               ยอดรวม {thb(total)}
             </p>
           </div>
+          <Icon
+            name="chevron_right"
+            size={20}
+            className="mt-0.5 shrink-0 text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+          />
         </div>
-        <Icon
-          name="chevron_right"
-          size={20}
-          className="mt-1 shrink-0 text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
-        />
-      </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-border-subtle/80 pt-3">
-        <AvatarStack members={members} max={4} size="xs" />
-        <GroupBalancePill net={net} />
+        <div className="flex items-center justify-between gap-2 border-t border-border-subtle/80 pt-3">
+          <AvatarStack members={members} max={4} size="xs" />
+          <GroupBalancePill net={net} />
+        </div>
       </div>
     </Link>
   );
