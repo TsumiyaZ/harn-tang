@@ -3,6 +3,10 @@ import { getSupabaseConfig, type SupabaseRpcConfig } from "@/lib/supabase";
 export const PAYMENT_QR_BUCKET = "payment-qrs";
 export const PAYMENT_QR_MAX_BYTES = 5 * 1024 * 1024;
 
+export const MEDIA_BUCKET = "media";
+export const MEDIA_MAX_BYTES = 5 * 1024 * 1024;
+export type MediaFolder = "groups" | "bills";
+
 export const PAYMENT_QR_MIME_TYPES = [
   "image/png",
   "image/jpeg",
@@ -19,6 +23,10 @@ export function isAllowedPaymentQrType(type: string): boolean {
   return type in EXTENSION_BY_MIME;
 }
 
+export function isAllowedMediaType(type: string): boolean {
+  return type in EXTENSION_BY_MIME;
+}
+
 function storageHeaders(config: SupabaseRpcConfig, contentType?: string) {
   const headers: Record<string, string> = {
     apikey: config.key,
@@ -28,48 +36,39 @@ function storageHeaders(config: SupabaseRpcConfig, contentType?: string) {
   return headers;
 }
 
-function publicBaseUrl(config: SupabaseRpcConfig): string {
-  return `${config.url}/storage/v1/object/public/${PAYMENT_QR_BUCKET}/`;
+function bucketPublicBaseUrl(config: SupabaseRpcConfig, bucket: string): string {
+  return `${config.url}/storage/v1/object/public/${bucket}/`;
 }
 
-/** Public URL the app renders for an uploaded payment QR. */
-export function paymentQrPublicUrl(
-  config: SupabaseRpcConfig,
-  path: string,
-): string {
-  return `${publicBaseUrl(config)}${path}`;
-}
-
-/**
- * Extract the storage object path from a public URL, but only when the URL
- * points at this project's `payment-qrs` bucket. Returns null otherwise.
- */
-export function paymentQrPathFromUrl(
+function pathFromBucketUrl(
+  bucket: string,
   value: string | null | undefined,
   config = getSupabaseConfig(),
 ): string | null {
   if (!value || !config) return null;
   const trimmed = value.trim();
-  const base = publicBaseUrl(config);
+  const base = bucketPublicBaseUrl(config, bucket);
   if (!trimmed.startsWith(base)) return null;
   const path = trimmed.slice(base.length);
-  if (!path || path.includes("..") || path.includes("?") || path.includes("#")) {
+  if (
+    !path ||
+    path.includes("..") ||
+    path.includes("?") ||
+    path.includes("#")
+  ) {
     return null;
   }
   return path;
 }
 
-export async function uploadPaymentQr(
+async function uploadToBucket(
   config: SupabaseRpcConfig,
-  userId: string,
+  bucket: string,
+  path: string,
   file: { bytes: ArrayBuffer; type: string },
 ): Promise<string> {
-  const extension = EXTENSION_BY_MIME[file.type];
-  if (!extension) throw new Error("unsupported_type");
-
-  const path = `${userId}/${crypto.randomUUID()}.${extension}`;
   const response = await fetch(
-    `${config.url}/storage/v1/object/${PAYMENT_QR_BUCKET}/${path}`,
+    `${config.url}/storage/v1/object/${bucket}/${path}`,
     {
       method: "POST",
       headers: {
@@ -86,7 +85,66 @@ export async function uploadPaymentQr(
     throw new Error(`storage_upload_failed_${response.status}`);
   }
 
-  return paymentQrPublicUrl(config, path);
+  return `${bucketPublicBaseUrl(config, bucket)}${path}`;
+}
+
+/** Public URL the app renders for an uploaded payment QR. */
+export function paymentQrPublicUrl(
+  config: SupabaseRpcConfig,
+  path: string,
+): string {
+  return `${bucketPublicBaseUrl(config, PAYMENT_QR_BUCKET)}${path}`;
+}
+
+/**
+ * Extract the storage object path from a public URL, but only when the URL
+ * points at this project's `payment-qrs` bucket. Returns null otherwise.
+ */
+export function paymentQrPathFromUrl(
+  value: string | null | undefined,
+  config = getSupabaseConfig(),
+): string | null {
+  return pathFromBucketUrl(PAYMENT_QR_BUCKET, value, config);
+}
+
+/**
+ * Extract the storage object path from a public URL, but only when the URL
+ * points at this project's `media` bucket under an allowed folder.
+ */
+export function mediaPathFromUrl(
+  value: string | null | undefined,
+  folder?: MediaFolder,
+  config = getSupabaseConfig(),
+): string | null {
+  const path = pathFromBucketUrl(MEDIA_BUCKET, value, config);
+  if (!path) return null;
+  if (folder && !path.startsWith(`${folder}/`)) return null;
+  return path;
+}
+
+export async function uploadPaymentQr(
+  config: SupabaseRpcConfig,
+  userId: string,
+  file: { bytes: ArrayBuffer; type: string },
+): Promise<string> {
+  const extension = EXTENSION_BY_MIME[file.type];
+  if (!extension) throw new Error("unsupported_type");
+
+  const path = `${userId}/${crypto.randomUUID()}.${extension}`;
+  return uploadToBucket(config, PAYMENT_QR_BUCKET, path, file);
+}
+
+export async function uploadMediaImage(
+  config: SupabaseRpcConfig,
+  folder: MediaFolder,
+  userId: string,
+  file: { bytes: ArrayBuffer; type: string },
+): Promise<string> {
+  const extension = EXTENSION_BY_MIME[file.type];
+  if (!extension) throw new Error("unsupported_type");
+
+  const path = `${folder}/${userId}/${crypto.randomUUID()}.${extension}`;
+  return uploadToBucket(config, MEDIA_BUCKET, path, file);
 }
 
 /** Best-effort delete; a missing key or object must never break a profile save. */

@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { AvatarStack } from "@/components/ui/avatar";
+import { GroupAvatar } from "@/components/ui/group-avatar";
 import { PromptPayQr } from "@/components/ui/promptpay-qr";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -60,101 +61,89 @@ export function InviteSheet({
     <Modal
       open={open}
       onClose={onClose}
+      size="sm"
       eyebrow="เชิญเพื่อน"
-      title={`ชวนเพื่อนเข้ากลุ่ม "${group.name}"`}
-      description="ส่งลิงก์หรือรหัสให้เพื่อนกดเข้าร่วมได้ทันที"
+      title={`ชวนเข้ากลุ่ม "${group.name}"`}
+      description="ให้เพื่อนสแกน QR หรือส่งลิงก์เชิญด้านล่าง"
       footer={
-        <div className="flex gap-2">
+        <div className="flex gap-2.5">
           <Button
             variant="secondary"
             fullWidth
             onClick={() => copy(inviteLink, "link")}
-            icon={<Icon name={copied === "link" ? "check" : "link"} size={19} />}
+            icon={<Icon name={copied === "link" ? "check" : "link"} size={18} />}
           >
             {copied === "link" ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
           </Button>
           <Button
             fullWidth
             onClick={share}
-            icon={<Icon name="share" size={19} />}
+            icon={<Icon name="share" size={18} />}
           >
             แชร์ให้เพื่อน
           </Button>
         </div>
       }
     >
-      <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-2xl border border-border-subtle bg-surface-card p-3.5">
-          <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-surface-container-lowest text-xl">
-              {group.emoji}
-            </span>
+      <div className="space-y-5">
+        <div className="flex items-center justify-between rounded-xl bg-surface-container-low p-3">
+          <div className="flex items-center gap-2.5">
+            <GroupAvatar
+              emoji={group.emoji}
+              imageUrl={group.imageUrl}
+              name={group.name}
+              size="sm"
+              className="bg-surface-container-lowest"
+            />
             <div>
-              <p className="text-label-sm text-text-muted">สมาชิกในกลุ่ม</p>
+              <p className="text-label-sm text-text-muted">สมาชิกปัจจุบัน</p>
               <p className="text-label-lg font-semibold text-text-primary">
                 {members.length} คน
               </p>
             </div>
           </div>
-          <AvatarStack members={members} max={4} size="sm" />
+          <AvatarStack members={members} max={4} size="xs" />
         </div>
 
         <div className="flex flex-col items-center gap-2">
-          <div className="w-52 rounded-2xl border border-border-subtle bg-surface-card p-3">
-            <PromptPayQr
-              payload={inviteLink || `/join/${group.inviteCode}`}
-              label="ลิงก์เชิญเข้ากลุ่ม"
-              className="w-full"
-            />
-          </div>
-          <p className="text-center text-label-md text-text-muted">
-            ให้เพื่อนสแกน QR หรือใช้ลิงก์ด้านล่าง
-          </p>
+          <PromptPayQr
+            payload={inviteLink || `/join/${group.inviteCode}`}
+            label="ลิงก์เชิญเข้ากลุ่ม"
+            className="w-48 p-3.5 shadow-none"
+          />
         </div>
 
-        <div className="space-y-2">
-          <p className="text-label-lg font-semibold text-text-primary">
-            ลิงก์เชิญ
-          </p>
-          <div className="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-container-lowest px-3 py-2">
-            <Icon name="link" size={18} className="shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 truncate text-label-md text-on-surface-variant">
-              {inviteLink || `/join/${group.inviteCode}`}
-            </span>
-            <button
-              type="button"
-              onClick={() => copy(inviteLink, "link")}
-              className="press rounded-lg px-2 py-1 text-label-md font-semibold text-primary hover:bg-primary-fixed/50"
-            >
-              คัดลอก
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-label-lg font-semibold text-text-primary">
-            รหัสเข้าร่วมกลุ่ม
-          </p>
-          <div className="flex items-center justify-between rounded-xl border border-dashed border-primary/35 bg-primary-fixed/35 px-4 py-3">
-            <span className="money text-headline-sm font-bold tracking-[0.3em] text-primary">
-              {group.inviteCode}
-            </span>
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-container-low/60 px-3.5 py-2.5">
+            <div>
+              <p className="text-label-sm text-text-muted">รหัสเข้าร่วมกลุ่ม</p>
+              <p className="money text-headline-sm font-bold tracking-[0.22em] text-primary">
+                {group.inviteCode}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => copy(group.inviteCode, "code")}
               className={cn(
-                "press flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-label-md font-semibold transition-colors",
+                "press ring-focus flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-label-md font-semibold transition-colors",
                 copied === "code"
-                  ? "bg-owed-to-you/15 text-owed-to-you"
-                  : "bg-surface-container-lowest text-primary hover:bg-surface-card",
+                  ? "border-owed-to-you/30 bg-owed-to-you/10 text-owed-to-you"
+                  : "border-border-subtle bg-surface-container-lowest text-text-primary hover:bg-surface-container-low",
               )}
             >
               <Icon
                 name={copied === "code" ? "check" : "content_copy"}
-                size={16}
+                size={15}
               />
               {copied === "code" ? "คัดลอกแล้ว" : "คัดลอก"}
             </button>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-container-lowest px-3 py-2">
+            <Icon name="link" size={17} className="shrink-0 text-text-muted" />
+            <span className="min-w-0 flex-1 truncate text-label-md text-on-surface-variant">
+              {inviteLink || `/join/${group.inviteCode}`}
+            </span>
           </div>
         </div>
       </div>

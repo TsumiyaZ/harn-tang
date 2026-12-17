@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
+import { Avatar } from "@/components/ui/avatar";
+import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { SettleCard } from "./settle-card";
@@ -83,73 +85,66 @@ export function DebtsPage() {
 
   return (
     <AppShell>
-      <AppHeader
-        variant="brand"
-        active="debts"
-        showDesktopNav
-        showNotifications
-      />
+      <AppHeader variant="brand" active="debts" />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 pb-8 pt-5 md:pt-7">
-        <section className="flex items-end justify-between gap-3">
+      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
+        <section className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-label-md font-semibold uppercase tracking-[0.14em] text-primary">
-              ภาพรวมหนี้ของคุณ
+            <p className="text-label-md font-medium text-text-muted">
+              ภาพรวมหนี้สุทธิ
             </p>
-            <h1 className="mt-1 text-headline-md text-text-primary md:text-headline-lg">
-              ยอดหนี้ & การเคลียร์ยอด
+            <h1 className="mt-0.5 text-headline-lg text-text-primary">
+              ยอดหนี้และการเคลียร์ยอด
             </h1>
-            <p className="mt-0.5 text-body-md text-on-surface-variant">
-              รวมทุกกลุ่มแล้วหักลบให้เหลือยอดเดียวต่อคน
-            </p>
           </div>
-          <span className="hidden items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-container-lowest px-3 py-2 text-label-md font-medium text-on-surface-variant sm:flex">
-            <Icon name="auto_awesome" size={16} className="text-primary" />
-            หักลบหนี้อัตโนมัติ
+          <span className="hidden items-center gap-1.5 rounded-full border border-border-subtle bg-surface-container-lowest px-3 py-1.5 text-label-sm font-medium text-on-surface-variant sm:inline-flex">
+            <Icon name="balance" size={15} className="text-primary" />
+            หักลบกลบหนี้อัตโนมัติ
           </span>
         </section>
 
         <section
           aria-label="สรุปยอดหนี้ทั้งหมด"
-          className="grid grid-cols-2 gap-3 md:gap-4"
+          className="grid grid-cols-2 gap-3.5"
         >
-          <div className="flex flex-col justify-between rounded-2xl border border-owed-to-you/25 bg-owed-to-you/10 p-4">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-label-md text-on-surface-variant">
+          <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 md:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-label-md text-text-muted">
                 ยอดที่เพื่อนติดคุณ
               </span>
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-owed-to-you/20 text-owed-to-you">
-                <Icon name="arrow_downward" size={16} />
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-owed-to-you/12 text-owed-to-you">
+                <Icon name="arrow_downward" size={17} />
               </span>
             </div>
-            <p className="money text-display-lg-mobile font-bold text-owed-to-you md:text-headline-lg">
+            <p className="money mt-2.5 text-display-lg-mobile font-bold text-owed-to-you md:text-display-lg">
               +{thb(summary.owedToYou, { decimals: summary.owedToYou % 1 !== 0 })}
             </p>
           </div>
-          <div className="flex flex-col justify-between rounded-2xl border border-you-owe/25 bg-you-owe/10 p-4">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-label-md text-on-surface-variant">
+
+          <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 md:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-label-md text-text-muted">
                 ยอดที่คุณติดเพื่อน
               </span>
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-you-owe/20 text-you-owe">
-                <Icon name="arrow_upward" size={16} />
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-you-owe/12 text-you-owe">
+                <Icon name="arrow_upward" size={17} />
               </span>
             </div>
-            <p className="money text-display-lg-mobile font-bold text-you-owe md:text-headline-lg">
+            <p className="money mt-2.5 text-display-lg-mobile font-bold text-you-owe md:text-display-lg">
               -{thb(summary.youOwe, { decimals: summary.youOwe % 1 !== 0 })}
             </p>
           </div>
         </section>
 
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5">
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0">
           <button
             type="button"
             onClick={() => setDebtFilter("all")}
             className={cn(
-              "press flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-label-md font-semibold transition-all",
+              "press ring-focus inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-label-md font-medium transition-colors md:min-h-9",
               debtFilter === "all"
-                ? "border-primary-container bg-primary-fixed text-primary"
-                : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:bg-surface-card",
+                ? "border-primary/40 bg-primary-fixed font-semibold text-primary"
+                : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
             )}
           >
             <Icon name="apps" size={16} />
@@ -163,28 +158,34 @@ export function DebtsPage() {
                 type="button"
                 onClick={() => setDebtFilter(group.id)}
                 className={cn(
-                  "press flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-label-md font-semibold transition-all",
+                  "press ring-focus inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-label-md font-medium transition-colors md:min-h-9",
                   debtFilter === group.id
-                    ? "border-primary-container bg-primary-fixed text-primary"
-                    : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:bg-surface-card",
+                    ? "border-primary/40 bg-primary-fixed font-semibold text-primary"
+                    : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
                 )}
               >
-                <span>{group.emoji}</span>
-                <span className="max-w-[130px] truncate">{group.name}</span>
+                <GroupAvatar
+                  emoji={group.emoji}
+                  imageUrl={group.imageUrl}
+                  name={group.name}
+                  size="xs"
+                />
+                <span className="max-w-[140px] truncate">{group.name}</span>
               </button>
             ))}
         </div>
 
         {pairs.length === 0 ? (
           <section className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-owed-to-you/10 text-owed-to-you">
-              <Icon name="check_circle" size={28} filled />
+            <span className="grid h-12 w-12 place-items-center rounded-xl bg-owed-to-you/12 text-owed-to-you">
+              <Icon name="check_circle" size={24} filled />
             </span>
-            <h2 className="mt-3 text-title-md font-semibold text-text-primary">
-              ไม่มีหนี้ค้างใน{activeGroup ? ` "${activeGroup.name}"` : "ทุกกลุ่ม"}
+            <h2 className="mt-3.5 text-title-md font-semibold text-text-primary">
+              ไม่มีหนี้ค้างใน
+              {activeGroup ? ` "${activeGroup.name}"` : "ทุกกลุ่ม"}
             </h2>
-            <p className="mt-1 text-body-md text-on-surface-variant">
-              ทุกยอดเคลียร์ครบแล้ว ไม่ต้องโอนเพิ่ม
+            <p className="mt-1 text-body-md text-text-muted">
+              ทุกยอดเคลียร์ครบเรียบร้อยแล้ว
             </p>
           </section>
         ) : (
@@ -198,14 +199,14 @@ export function DebtsPage() {
                   id="individual-debts-heading"
                   className="text-headline-sm text-text-primary"
                 >
-                  สรุปยอดหนี้รายบุคคล
+                  ยอดหนี้รายบุคคล
                 </h2>
-                <span className="text-label-md text-on-surface-variant">
-                  {pairs.length} รายการ
+                <span className="text-label-md text-text-muted">
+                  {pairs.length} คน
                 </span>
               </div>
 
-              <div className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface-card">
+              <div className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest">
                 {pairs.map((pair) => {
                   const member = memberById(pair.memberId);
                   if (!member) return null;
@@ -217,74 +218,60 @@ export function DebtsPage() {
                       type="button"
                       onClick={() => focusSettle(pair.memberId)}
                       className={cn(
-                        "flex w-full items-center justify-between gap-3 p-4 text-left transition-colors",
+                        "ring-focus relative flex w-full items-center justify-between gap-3 p-4 text-left transition-colors",
                         active
-                          ? "bg-surface-container-low"
+                          ? "bg-primary-fixed/45"
                           : "bg-surface-container-lowest hover:bg-surface-container-low/60",
                       )}
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      {active && (
                         <span
-                          className={cn(
-                            "grid h-11 w-11 shrink-0 place-items-center rounded-full text-title-md font-semibold",
-                            owesMe
-                              ? "bg-owed-to-you/15 text-owed-to-you"
-                              : "bg-you-owe/15 text-you-owe",
-                          )}
-                        >
-                          {member.initial}
-                        </span>
+                          aria-hidden="true"
+                          className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-[#2563eb] dark:bg-[#3b82f6]"
+                        />
+                      )}
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar member={member} size="md" />
                         <div className="min-w-0">
                           <p className="truncate text-title-md font-semibold text-text-primary">
                             {member.name}
                           </p>
                           <p
                             className={cn(
-                              "money text-body-md",
+                              "money mt-0.5 text-label-md font-medium",
                               owesMe ? "text-owed-to-you" : "text-you-owe",
                             )}
                           >
                             {owesMe
-                              ? `${member.name} ติดคุณ ${thb(pair.amount, {
+                              ? `ติดคุณ ${thb(pair.amount, {
                                   decimals: pair.amount % 1 !== 0,
                                 })}`
-                              : `คุณติด ${member.name} ${thb(-pair.amount, {
+                              : `คุณติด ${thb(-pair.amount, {
                                   decimals: -pair.amount % 1 !== 0,
                                 })}`}
                           </p>
                         </div>
                       </div>
-                      {owesMe ? (
-                        <span className="shrink-0 rounded-xl bg-owed-to-you/10 px-2.5 py-1.5 text-label-md font-semibold text-owed-to-you">
-                          รอรับเงิน
-                        </span>
-                      ) : (
-                        <span className="press flex min-h-11 shrink-0 items-center rounded-xl bg-brand-gradient px-3.5 text-label-lg font-semibold text-on-primary shadow-sm">
-                          โอนจ่ายหนี้
-                        </span>
-                      )}
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-3 py-1.5 text-label-sm font-semibold",
+                          owesMe
+                            ? "bg-owed-to-you/12 text-owed-to-you"
+                            : "bg-[#2563eb] text-white dark:bg-[#3b82f6]",
+                        )}
+                      >
+                        {owesMe ? "รอรับเงิน" : "จ่ายหนี้"}
+                      </span>
                     </button>
                   );
                 })}
-              </div>
-
-              <div className="flex items-start gap-2 rounded-xl bg-surface-container-lowest px-3.5 py-3 text-label-md text-on-surface-variant">
-                <Icon
-                  name="lightbulb"
-                  size={16}
-                  className="mt-0.5 shrink-0 text-primary"
-                />
-                <p>
-                  ถ้า A ติดคุณ 300 และคุณติด B 100 ระบบจะหักลบให้เห็นเฉพาะยอดสุทธิ
-                  ต่อคน ลดจำนวนครั้งในการโอน
-                </p>
               </div>
             </section>
 
             <section
               ref={settleRef}
               aria-label="เคลียร์ยอดกับเพื่อน"
-              className="lg:col-span-7"
+              className="lg:sticky lg:top-6 lg:col-span-7"
             >
               {activePair && activeMember ? (
                 <div className="animate-fade-up">
@@ -307,14 +294,14 @@ export function DebtsPage() {
             <h2 className="text-headline-sm text-text-primary">
               ประวัติการโอนล่าสุด
             </h2>
-            <span className="text-label-md text-on-surface-variant">
+            <span className="text-label-md text-text-muted">
               {history.length} รายการ
             </span>
           </div>
           {history.length === 0 ? (
-            <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest px-4 py-6 text-center">
-              <p className="text-body-md text-on-surface-variant">
-                ยังไม่มีประวัติการโอน — ลองเคลียร์ยอดด้านบนดู
+            <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest px-4 py-8 text-center">
+              <p className="text-body-md text-text-muted">
+                ยังไม่มีประวัติการโอน — เคลียร์ยอดด้านบนแล้วรายการจะแสดงที่นี่
               </p>
             </div>
           ) : (
@@ -326,7 +313,7 @@ export function DebtsPage() {
                 return (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between gap-3 p-3.5"
+                    className="flex items-center justify-between gap-3 p-4"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
@@ -334,7 +321,7 @@ export function DebtsPage() {
                           "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
                           iPaid
                             ? "bg-primary-fixed text-primary"
-                            : "bg-owed-to-you/10 text-owed-to-you",
+                            : "bg-owed-to-you/12 text-owed-to-you",
                         )}
                       >
                         <Icon
@@ -343,25 +330,27 @@ export function DebtsPage() {
                         />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-label-lg font-semibold text-text-primary">
-                          {iPaid
-                            ? `คุณโอนให้ ${other?.name ?? "เพื่อน"}`
-                            : `ได้รับเงินจาก ${other?.name ?? "เพื่อน"}`}
-                        </p>
-                        <p className="text-label-sm text-text-muted">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-label-lg font-semibold text-text-primary">
+                            {iPaid
+                              ? `คุณโอนให้ ${other?.name ?? "เพื่อน"}`
+                              : `ได้รับเงินจาก ${other?.name ?? "เพื่อน"}`}
+                          </p>
+                          {entry.hasSlip && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-owed-to-you/12 px-2 py-0.5 text-[11px] font-medium text-owed-to-you">
+                              <Icon name="receipt_long" size={12} />
+                              มีสลิป
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-label-sm text-text-muted">
                           {relativeDate(entry.createdAt)} ·{" "}
-                          {groups.find((group) => group.id === entry.groupId)?.name ??
-                            "กลุ่ม"}
+                          {groups.find((group) => group.id === entry.groupId)
+                            ?.name ?? "กลุ่ม"}
                         </p>
-                        {entry.hasSlip && (
-                          <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-owed-to-you/10 px-1.5 py-0.5 text-[11px] font-medium text-owed-to-you">
-                            <Icon name="receipt_long" size={12} />
-                            แนบสลิปแล้ว
-                          </span>
-                        )}
                       </div>
                     </div>
-                    <span className="money shrink-0 text-label-lg font-semibold text-text-primary">
+                    <span className="money shrink-0 text-title-md font-semibold text-text-primary">
                       {thb(entry.amount, { decimals: entry.amount % 1 !== 0 })}
                     </span>
                   </div>

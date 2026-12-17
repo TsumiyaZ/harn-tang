@@ -12,10 +12,18 @@ export function Brand({
   className?: string;
 }) {
   const mark =
-    size === "lg" ? "h-16 w-16 rounded-2xl" : size === "sm" ? "h-8 w-8 rounded-lg" : "h-9 w-9 rounded-xl";
-  const icon = size === "lg" ? 32 : size === "sm" ? 17 : 20;
+    size === "lg"
+      ? "h-12 w-12 rounded-2xl"
+      : size === "sm"
+        ? "h-7 w-7 rounded-lg"
+        : "h-8 w-8 rounded-xl";
+  const icon = size === "lg" ? 24 : size === "sm" ? 16 : 18;
   const text =
-    size === "lg" ? "text-headline-lg" : size === "sm" ? "text-title-md" : "text-headline-sm";
+    size === "lg"
+      ? "text-headline-md"
+      : size === "sm"
+        ? "text-title-md"
+        : "text-headline-sm";
 
   return (
     <Link
@@ -25,13 +33,13 @@ export function Brand({
     >
       <span
         className={cn(
-          "grid place-items-center bg-brand-gradient text-on-primary shadow-[0_7px_18px_rgba(37,99,235,0.28)]",
+          "grid shrink-0 place-items-center bg-[#2563eb] text-white dark:bg-[#3b82f6]",
           mark,
         )}
       >
         <Icon name="receipt_long" filled size={icon} />
       </span>
-      <span className={cn("font-bold tracking-tight text-primary", text)}>
+      <span className={cn("font-bold tracking-tight text-text-primary", text)}>
         หารตังค์
       </span>
     </Link>

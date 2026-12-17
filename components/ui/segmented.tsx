@@ -28,7 +28,7 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       className={cn(
-        "flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-container-lowest p-1",
+        "flex items-center gap-1 rounded-xl bg-surface-container-low p-1",
         className,
       )}
     >
@@ -42,17 +42,22 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "press flex flex-1 items-center justify-center gap-1.5 rounded-lg font-semibold transition-all",
+              "press ring-focus flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 font-semibold transition-all",
               size === "sm"
-                ? "h-9 text-label-md"
-                : "h-10 text-label-lg md:h-11",
+                ? "min-h-10 text-label-md md:min-h-9"
+                : "min-h-11 text-label-md sm:text-label-lg md:min-h-10",
               active
-                ? "bg-primary-fixed text-primary shadow-sm"
-                : "text-on-surface-variant hover:bg-surface-container-low hover:text-text-primary",
+                ? "bg-surface-container-lowest text-text-primary shadow-soft"
+                : "text-text-muted hover:text-text-primary",
             )}
           >
             {option.icon && (
-              <Icon name={option.icon} size={18} filled={active} />
+              <Icon
+                name={option.icon}
+                size={17}
+                filled={active}
+                className={active ? "text-primary" : undefined}
+              />
             )}
             <span className="truncate">{option.label}</span>
           </button>

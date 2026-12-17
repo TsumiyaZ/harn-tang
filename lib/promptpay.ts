@@ -17,6 +17,73 @@ function crc16(value: string): string {
   return crc.toString(16).toUpperCase().padStart(4, "0");
 }
 
+export type PromptPayIdKind = "mobile" | "national-id" | "ewallet";
+
+function resolvePromptPayTarget(promptPay: string): {
+  kind: PromptPayIdKind;
+  subTag: "01" | "02" | "03";
+  value: string;
+  normalizedDigits: string;
+} | null {
+  const digits = (promptPay ?? "").replace(/\D/g, "");
+
+  if (digits.length === 10 && digits.startsWith("0")) {
+    // Mobile number: 0812345678 -> 0066812345678
+    return {
+      kind: "mobile",
+      subTag: "01",
+      value: `0066${digits.slice(1)}`,
+      normalizedDigits: digits,
+    };
+  }
+  if (digits.length === 11 && digits.startsWith("66")) {
+    // International mobile format: +66812345678 -> 0066812345678
+    return {
+      kind: "mobile",
+      subTag: "01",
+      value: `00${digits}`,
+      normalizedDigits: `0${digits.slice(2)}`,
+    };
+  }
+  if (digits.length === 13) {
+    // Thai national ID / tax ID
+    return {
+      kind: "national-id",
+      subTag: "02",
+      value: digits,
+      normalizedDigits: digits,
+    };
+  }
+  if (digits.length === 15) {
+    // e-Wallet ID
+    return {
+      kind: "ewallet",
+      subTag: "03",
+      value: digits,
+      normalizedDigits: digits,
+    };
+  }
+  return null;
+}
+
+export function describePromptPayId(promptPay: string): PromptPayIdKind | null {
+  return resolvePromptPayTarget(promptPay)?.kind ?? null;
+}
+
+export function formatPromptPayId(promptPay: string): string {
+  const target = resolvePromptPayTarget(promptPay);
+  if (!target) return (promptPay ?? "").trim();
+
+  const digits = target.normalizedDigits;
+  if (target.kind === "mobile") {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  if (target.kind === "national-id") {
+    return `${digits.slice(0, 1)}-${digits.slice(1, 5)}-${digits.slice(5, 10)}-${digits.slice(10, 12)}-${digits.slice(12)}`;
+  }
+  return digits.replace(/(\d{3})(?=\d)/g, "$1-");
+}
+
 /**
  * Build a PromptPay payload from a phone number, national ID or e-wallet ID.
  * Returns null when the identifier cannot be used by PromptPay.
@@ -28,23 +95,12 @@ export function buildPromptPayPayload({
   promptPay: string;
   amount?: number;
 }): string | null {
-  const digits = (promptPay ?? "").replace(/\D/g, "");
-  let account: string;
+  const target = resolvePromptPayTarget(promptPay);
+  if (!target) return null;
 
-  if (digits.length === 10 && digits.startsWith("0")) {
-    // Mobile number: 0812345678 -> 0066812345678
-    account = tlv("01", `0066${digits.slice(1)}`);
-  } else if (digits.length === 13) {
-    // Thai national ID / tax ID
-    account = tlv("02", digits);
-  } else if (digits.length === 15) {
-    // e-Wallet ID
-    account = tlv("03", digits);
-  } else {
-    return null;
-  }
-
-  const hasAmount = typeof amount === "number" && amount > 0.004;
+  const account = tlv(target.subTag, target.value);
+  const hasAmount =
+    typeof amount === "number" && Number.isFinite(amount) && amount > 0.004;
   const sanitizedAmount = hasAmount
     ? Math.min(amount, 999999999.99).toFixed(2)
     : "";

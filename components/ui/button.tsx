@@ -11,13 +11,13 @@ type Size = "sm" | "md" | "lg" | "icon";
 
 const variantStyles: Record<Variant, string> = {
   primary:
-    "bg-brand-gradient text-on-primary shadow-[0_6px_16px_rgba(37,99,235,0.24)] hover:brightness-[1.03]",
+    "bg-[#2563eb] text-white shadow-soft hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]",
   secondary:
-    "border border-border-subtle bg-surface-container-lowest text-text-primary hover:bg-surface-card hover:border-primary/35",
+    "border border-border-subtle bg-surface-container-lowest text-text-primary hover:border-outline-variant hover:bg-surface-container-low/70",
   ghost:
-    "text-on-surface-variant hover:bg-surface-container-low hover:text-primary",
+    "text-on-surface-variant hover:bg-surface-container-low hover:text-text-primary",
   soft:
-    "bg-surface-container-low text-primary border border-primary/20 hover:bg-primary-fixed/60",
+    "bg-primary-fixed text-primary border border-primary/15 hover:bg-primary-fixed-dim/80",
   danger:
     "border border-you-owe/25 bg-you-owe/10 text-you-owe hover:bg-you-owe/15",
   success:
@@ -25,10 +25,10 @@ const variantStyles: Record<Variant, string> = {
 };
 
 const sizeStyles: Record<Size, string> = {
-  sm: "h-10 min-h-10 rounded-xl px-3 text-label-md",
-  md: "h-11 min-h-11 rounded-xl px-4 text-label-lg",
-  lg: "h-12 min-h-12 rounded-xl px-5 text-label-lg",
-  icon: "h-11 w-11 min-h-11 rounded-xl",
+  sm: "min-h-11 rounded-xl px-3.5 text-label-md md:min-h-9 md:h-9",
+  md: "min-h-11 rounded-xl px-4 text-label-lg md:h-10",
+  lg: "min-h-12 rounded-xl px-5 text-label-lg",
+  icon: "h-11 w-11 min-h-11 min-w-11 rounded-xl md:h-10 md:w-10 md:min-h-10 md:min-w-10",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -61,7 +61,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "press ring-focus inline-flex items-center justify-center gap-2 font-semibold transition-all disabled:pointer-events-none disabled:opacity-55",
+          "press ring-focus inline-flex items-center justify-center gap-2 font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50",
           variantStyles[variant],
           sizeStyles[size],
           fullWidth && "w-full",
@@ -73,7 +73,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           <span
             className={cn(
               "h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent",
-              variant === "primary" && "border-white/60 border-t-transparent",
+              variant === "primary" && "border-white/70 border-t-transparent",
             )}
           />
         ) : (
@@ -98,7 +98,7 @@ export function IconButton({
   icon,
   label,
   filled,
-  size = 22,
+  size = 20,
   variant = "ghost",
   className,
   ...props
@@ -108,7 +108,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "press ring-focus inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
+        "press ring-focus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors md:h-10 md:w-10",
         variantStyles[variant],
         className,
       )}

@@ -21,6 +21,7 @@ export interface Group {
   id: string;
   name: string;
   emoji: string;
+  imageUrl?: string;
   inviteCode: string;
   memberIds: string[];
   createdAt: string;
@@ -43,6 +44,7 @@ export interface Bill {
   groupId: string;
   title: string;
   icon: string;
+  imageUrl?: string;
   paidById: string;
   createdAt: string;
   items: BillItem[];
@@ -96,6 +98,7 @@ export interface NewBillInput {
   groupId: string;
   title: string;
   icon: string;
+  imageUrl?: string;
   paidById: string;
   source: BillSource;
   splitMode: SplitMode;

@@ -1,21 +1,49 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import {
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
+import { AppShell } from "@/components/layout/app-shell";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Field, MoneyInput, TextInput } from "@/components/ui/form";
 import { Icon } from "@/components/ui/icon";
 import { MemberChip } from "@/components/ui/member-chip";
+import { Modal } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { ItemEditor } from "./item-editor";
 import { calculateBill } from "@/lib/finance";
-import type { BillItem, Group, SplitMode } from "@/lib/types";
+import {
+  IMAGE_UPLOAD_MAX_BYTES,
+  compressImageFile,
+  uploadMediaFile,
+} from "@/lib/image-upload";
+import type { ScannedReceipt } from "@/lib/receipt-scan";
+import type { BillItem, BillSource, Group, SplitMode } from "@/lib/types";
 import { cn, round2, thb } from "@/lib/utils";
+
+const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
+
+const scanErrorMessages: Record<string, string> = {
+  not_a_receipt:
+    "รูปนี้ดูเหมือนไม่ใช่ใบเสร็จ ลองถ่ายหรือเลือกรูปบิลใหม่อีกครั้ง",
+  no_items_found:
+    "อ่านรายการจากรูปนี้ไม่ชัดเจน ลองถ่ายให้ชัดขึ้นหรือกรอกเองนะ",
+  rate_limited: "ระบบ AI ถูกใช้งานถี่เกินไป รอสักครู่แล้วลองสแกนใหม่อีกครั้ง",
+  ai_not_configured: "ยังไม่ได้ตั้งค่า GEMINI_API_KEY หรือ GEMINI_MODEL ใน .env",
+  unsupported_type: "รองรับเฉพาะไฟล์รูปภาพ JPG, PNG, WEBP หรือ HEIC",
+  file_too_large: "รูปใหญ่เกินไป กรุณาใช้รูปขนาดไม่เกิน 10 MB",
+};
 
 const billIcons = [
   "receipt_long",
@@ -45,22 +73,26 @@ export function AddBillPage({
     return <MissingGroup />;
   }
 
-  return <AddBillForm group={group} />;
+  return (
+    <AppShell>
+      <AddBillForm group={group} />
+    </AppShell>
+  );
 }
 
 function MissingGroup() {
   const router = useRouter();
   return (
     <div className="grid min-h-dvh place-items-center bg-surface px-4">
-      <div className="w-full max-w-sm rounded-3xl border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-soft">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary-fixed text-primary">
-          <Icon name="group_off" size={28} />
+      <div className="w-full max-w-sm rounded-2xl border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-soft">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant">
+          <Icon name="group_off" size={24} />
         </span>
         <h1 className="mt-3 text-headline-sm text-text-primary">ไม่พบกลุ่มนี้</h1>
-        <p className="mt-1 text-body-md text-on-surface-variant">
+        <p className="mt-1 text-body-md text-text-muted">
           ลองกลับไปเลือกกลุ่มใหม่อีกครั้ง
         </p>
-        <Button className="mt-4" onClick={() => router.push("/groups")}>
+        <Button className="mt-5" fullWidth onClick={() => router.push("/groups")}>
           กลับไปหน้ากลุ่ม
         </Button>
       </div>
@@ -71,6 +103,8 @@ function MissingGroup() {
 function AddBillForm({ group }: { group: Group }) {
   const router = useRouter();
   const toast = useToast();
+  const receiptInputRef = useRef<HTMLInputElement>(null);
+  const billPhotoInputRef = useRef<HTMLInputElement>(null);
   const { members, currentUserId, addBill, setActiveGroupId } = useApp();
 
   const groupMembers = useMemo(
@@ -90,11 +124,38 @@ function AddBillForm({ group }: { group: Group }) {
   const [vatPercent, setVatPercent] = useState("7");
   const [servicePercent, setServicePercent] = useState("0");
   const [note, setNote] = useState("");
-  const source = "manual" as const;
+  const [source, setSource] = useState<BillSource>("manual");
+  const [scanning, setScanning] = useState(false);
+  const [billImageFile, setBillImageFile] = useState<File | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(
+    null,
+  );
+  const [scanningPreviewUrl, setScanningPreviewUrl] = useState<string | null>(
+    null,
+  );
+  const previewUrlsRef = useRef<{
+    committed: string | null;
+    pending: string | null;
+  }>({
+    committed: null,
+    pending: null,
+  });
+  const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
+  const [scannedReceiptTotal, setScannedReceiptTotal] = useState<number | null>(
+    null,
+  );
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<BillItem | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const urls = previewUrlsRef.current;
+    return () => {
+      if (urls.committed) URL.revokeObjectURL(urls.committed);
+      if (urls.pending) URL.revokeObjectURL(urls.pending);
+    };
+  }, []);
 
   const itemizedParticipantIds = useMemo(() => {
     const set = new Set<string>();
@@ -196,7 +257,158 @@ function AddBillForm({ group }: { group: Group }) {
     );
   }
 
+  function openReceiptPicker() {
+    if (scanning) return;
+    receiptInputRef.current?.click();
+  }
+
+  function clearBillImage() {
+    if (previewUrlsRef.current.committed) {
+      URL.revokeObjectURL(previewUrlsRef.current.committed);
+      previewUrlsRef.current.committed = null;
+    }
+    setBillImageFile(null);
+    setReceiptPreviewUrl(null);
+    setReceiptPreviewOpen(false);
+  }
+
+  function handleBillPhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast("รองรับเฉพาะไฟล์ PNG, JPG หรือ WEBP", "error");
+      return;
+    }
+    if (file.size > IMAGE_UPLOAD_MAX_BYTES * 2) {
+      toast("รูปใหญ่เกินไป กรุณาใช้รูปที่เล็กลง", "error");
+      return;
+    }
+
+    if (previewUrlsRef.current.committed) {
+      URL.revokeObjectURL(previewUrlsRef.current.committed);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    previewUrlsRef.current.committed = nextUrl;
+    setBillImageFile(file);
+    setReceiptPreviewUrl(nextUrl);
+  }
+
+  async function handleReceiptFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || scanning) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast("รองรับเฉพาะไฟล์รูปภาพใบเสร็จเท่านั้น", "error");
+      return;
+    }
+    if (file.size > RECEIPT_MAX_BYTES) {
+      toast("รูปใหญ่เกินไป กรุณาใช้รูปขนาดไม่เกิน 10 MB", "error");
+      return;
+    }
+
+    const nextPreview = URL.createObjectURL(file);
+    previewUrlsRef.current.pending = nextPreview;
+    setScanningPreviewUrl(nextPreview);
+    setScanning(true);
+
+    try {
+      const prepared = await compressImageFile(file, {
+        maxDimension: 1600,
+        quality: 0.85,
+        thresholdBytes: 700_000,
+      });
+      const form = new FormData();
+      form.append("file", prepared);
+
+      const response = await fetch("/api/bills/scan", {
+        method: "POST",
+        body: form,
+        cache: "no-store",
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        receipt?: ScannedReceipt;
+        error?: string;
+      } | null;
+
+      if (response.status === 401) {
+        URL.revokeObjectURL(nextPreview);
+        previewUrlsRef.current.pending = null;
+        setScanningPreviewUrl(null);
+        router.replace("/");
+        return;
+      }
+
+      if (!response.ok || !data?.receipt) {
+        URL.revokeObjectURL(nextPreview);
+        previewUrlsRef.current.pending = null;
+        setScanningPreviewUrl(null);
+        const message =
+          (data?.error && scanErrorMessages[data.error]) ||
+          "สแกนใบเสร็จไม่สำเร็จ ลองใหม่อีกครั้งหรือกรอกรายการเอง";
+        toast(message, "error");
+        return;
+      }
+
+      const receipt = data.receipt;
+      const prefix = `ai-${Date.now().toString(36)}`;
+      const scannedItems: BillItem[] = receipt.items.map((item, index) => ({
+        id: `${prefix}-${index}`,
+        name: item.name,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        participantIds: [...group.memberIds],
+      }));
+
+      if (previewUrlsRef.current.committed) {
+        URL.revokeObjectURL(previewUrlsRef.current.committed);
+      }
+      previewUrlsRef.current.committed = nextPreview;
+      previewUrlsRef.current.pending = null;
+      setReceiptPreviewUrl(nextPreview);
+      setBillImageFile(
+        ["image/png", "image/jpeg", "image/webp"].includes(prepared.type)
+          ? prepared
+          : null,
+      );
+      setScanningPreviewUrl(null);
+
+      setTitle(receipt.title);
+      setIcon(billIcons.includes(receipt.icon) ? receipt.icon : "restaurant");
+      setItems(scannedItems);
+      setSplitMode("itemized");
+      setSource("ai");
+      setScannedReceiptTotal(receipt.receiptTotal);
+
+      const hasTax = receipt.vatPercent > 0 || receipt.servicePercent > 0;
+      setTaxEnabled(hasTax);
+      setVatPercent(String(hasTax ? receipt.vatPercent : 7));
+      setServicePercent(String(hasTax ? receipt.servicePercent : 0));
+
+      if (receipt.note && !note.trim()) {
+        setNote(receipt.note);
+      }
+
+      setErrors({});
+      toast(
+        `AI อ่านใบเสร็จแล้ว แยกได้ ${scannedItems.length} รายการ — ตรวจและเลือกคนหารได้เลย`,
+        "success",
+      );
+    } catch {
+      URL.revokeObjectURL(nextPreview);
+      previewUrlsRef.current.pending = null;
+      setScanningPreviewUrl(null);
+      toast("เชื่อมต่อระบบ AI ไม่สำเร็จ ลองใหม่อีกครั้ง", "error");
+    } finally {
+      setScanning(false);
+    }
+  }
+
   function resetManual() {
+    clearBillImage();
     setTitle("");
     setIcon("receipt_long");
     setItems([]);
@@ -204,6 +416,11 @@ function AddBillForm({ group }: { group: Group }) {
     setAmount("");
     setParticipants([...group.memberIds]);
     setExactValues({});
+    setTaxEnabled(false);
+    setVatPercent("7");
+    setServicePercent("0");
+    setSource("manual");
+    setScannedReceiptTotal(null);
     setErrors({});
     toast("โหมดกรอกเอง: ใส่ยอดรวมแล้วหารเท่ากันได้เลย", "info");
   }
@@ -276,10 +493,16 @@ function AddBillForm({ group }: { group: Group }) {
 
     setSubmitting(true);
     try {
+      let imageUrl: string | undefined;
+      if (billImageFile) {
+        imageUrl = await uploadMediaFile(billImageFile, "bills");
+      }
+
       const billId = await addBill({
         groupId: group.id,
         title,
         icon,
+        imageUrl,
         paidById,
         source,
         splitMode,
@@ -295,8 +518,12 @@ function AddBillForm({ group }: { group: Group }) {
       setActiveGroupId(group.id);
       toast("บันทึกบิลแล้ว ระบบคำนวณยอดให้ทุกคนเรียบร้อย", "success");
       router.push(`/bills/${billId}`);
-    } catch {
-      toast("บันทึกบิลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+    } catch (saveError) {
+      const msg =
+        saveError instanceof Error && saveError.message === "file_too_large"
+          ? "รูปบิลใหญ่เกิน 5 MB กรุณาเลือกรูปที่เล็กลง"
+          : "บันทึกบิลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+      toast(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -305,522 +532,799 @@ function AddBillForm({ group }: { group: Group }) {
   const payerName =
     groupMembers.find((member) => member.id === paidById)?.name ?? "เพื่อน";
   const total = calculated.total;
+  const shareRows = groupMembers
+    .map((member) => ({
+      member,
+      amount: calculated.shares[member.id] ?? 0,
+    }))
+    .filter((row) => row.amount > 0.004);
 
   return (
-    <div className="min-h-dvh bg-surface pb-32">
+    <div className="flex min-h-dvh flex-col bg-surface pb-28 lg:pb-10">
       <AppHeader
         variant="back"
         title="เพิ่มค่าใช้จ่าย"
+        subtitle={group.name}
         backHref={`/groups/${group.id}`}
-        actions={
-          <span className="hidden max-w-[42vw] truncate rounded-full bg-surface-container-low px-2.5 py-1 text-label-sm text-on-surface-variant sm:inline-block">
-            {group.name}
-          </span>
-        }
       />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 pb-6 pt-4">
-        <section aria-label="วิธีการเพิ่มบิล" className="grid grid-cols-12 gap-3">
-          <button
-            type="button"
-            disabled
-            aria-label="สแกนบิลด้วย AI (ยังไม่เปิดใช้งาน)"
-            title="ฟีเจอร์สแกนบิลด้วย AI จะเปิดใช้งานในภายหลัง"
-            className="press col-span-7 flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-border-subtle bg-surface-container-lowest px-3 text-label-lg font-semibold text-on-surface-variant disabled:opacity-70"
-          >
-            <Icon name="photo_camera" size={20} />
-            <span className="truncate">สแกนบิล (เร็วๆ นี้)</span>
-          </button>
-          <button
-            type="button"
-            onClick={resetManual}
-            className="press col-span-5 flex h-12 items-center justify-center gap-1.5 rounded-xl bg-brand-gradient px-2.5 text-label-lg font-semibold text-on-primary shadow-[0_6px_16px_rgba(37,99,235,0.24)]"
-          >
-            <Icon name="edit_note" size={19} />
-            <span className="truncate">กรอกเอง</span>
-          </button>
-        </section>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 md:px-8 md:py-7">
+        <input
+          ref={receiptInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
+          className="sr-only"
+          onChange={handleReceiptFile}
+        />
+        <input
+          ref={billPhotoInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          onChange={handleBillPhotoChange}
+        />
 
-        <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
-          <Field label="ชื่อบิล" htmlFor="bill-title" error={errors.title}>
-            <TextInput
-              id="bill-title"
-              placeholder="เช่น หมูกระทะหลังสอบ"
-              value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                if (errors.title) setErrors((previous) => ({ ...previous, title: "" }));
-              }}
-            />
-          </Field>
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Left column: Scan/Manual, Bill Details, Split Editor */}
+          <div className="space-y-5 lg:col-span-7">
+            <section
+              aria-label="วิธีการเพิ่มบิล"
+              className="grid grid-cols-12 gap-2.5"
+            >
+              <button
+                type="button"
+                disabled={scanning}
+                onClick={openReceiptPicker}
+                className={cn(
+                  "press ring-focus col-span-7 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3.5 text-label-lg font-semibold transition-colors disabled:opacity-70",
+                  source === "ai" || scanning
+                    ? "bg-[#2563eb] text-white shadow-soft hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
+                    : "border border-primary/30 bg-primary-fixed text-primary hover:bg-primary-fixed-dim/80",
+                )}
+              >
+                <Icon
+                  name={scanning ? "progress_activity" : "photo_camera"}
+                  size={20}
+                  className={scanning ? "animate-spin" : undefined}
+                />
+                <span className="truncate">
+                  {scanning
+                    ? "กำลังสแกนใบเสร็จ..."
+                    : source === "ai"
+                      ? "สแกนบิลใหม่"
+                      : "สแกนบิลด้วย AI"}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={scanning}
+                onClick={resetManual}
+                className={cn(
+                  "press ring-focus col-span-5 flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-3 text-label-lg font-semibold transition-colors disabled:opacity-60",
+                  source === "manual" && !scanning
+                    ? "border border-text-primary bg-text-primary text-surface"
+                    : "border border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
+                )}
+              >
+                <Icon name="edit_note" size={19} />
+                <span className="truncate">กรอกเอง</span>
+              </button>
+            </section>
 
-          <div className="space-y-2">
-            <p className="text-label-lg font-semibold text-text-primary">
-              ไอคอนบิล
-            </p>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-              {billIcons.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-label={`เลือกไอคอน ${option}`}
-                  onClick={() => setIcon(option)}
-                  className={cn(
-                    "press grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-all",
-                    icon === option
-                      ? "border-primary-container bg-primary-fixed text-primary"
-                      : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:bg-surface-card",
-                  )}
-                >
-                  <Icon name={option} size={20} filled={icon === option} />
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section aria-label="ใครเป็นคนสำรองจ่าย" className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-title-md font-semibold text-text-primary">
-              ใครเป็นคนสำรองจ่าย
-            </h2>
-            <span className="rounded-full bg-primary-fixed/60 px-2.5 py-0.5 text-label-md font-semibold text-primary">
-              {payerName} จ่ายก่อน
-            </span>
-          </div>
-          <div className="no-scrollbar flex items-start gap-4 overflow-x-auto px-0.5 py-1">
-            {groupMembers.map((member) => {
-              const active = paidById === member.id;
-              return (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() => setPaidById(member.id)}
-                  className="press flex min-w-[60px] flex-col items-center gap-1.5"
-                >
-                  <span
-                    className={cn(
-                      "grid h-12 w-12 place-items-center rounded-full text-title-md font-semibold transition-all",
-                      active
-                        ? "bg-primary-fixed text-primary ring-2 ring-primary-container ring-offset-2 ring-offset-surface"
-                        : "border border-border-subtle bg-surface-container-lowest text-on-surface-variant",
-                    )}
-                  >
-                    {member.initial}
-                  </span>
-                  <span
-                    className={cn(
-                      "max-w-[64px] truncate text-label-md",
-                      active
-                        ? "font-semibold text-primary"
-                        : "text-on-surface-variant",
-                    )}
-                  >
-                    {member.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-title-md font-semibold text-text-primary">
-            วิธีหารบิล
-          </h2>
-          <Segmented
-            value={splitMode}
-            onChange={setSplitMode}
-            options={[
-              { value: "equal", label: "หารเท่ากัน", icon: "group" },
-              { value: "exact", label: "ระบุยอด", icon: "payments" },
-              { value: "itemized", label: "ตามรายการ", icon: "receipt_long" },
-            ]}
-          />
-
-          {splitMode === "equal" && (
-            <div className="animate-fade-up space-y-4 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
-              {items.length === 0 ? (
-                <Field label="ยอดรวมทั้งบิล" htmlFor="bill-amount" error={errors.amount}>
-                  <MoneyInput
-                    value={amount}
-                    onChange={(value) => {
-                      setAmount(value);
-                      if (errors.amount)
-                        setErrors((previous) => ({ ...previous, amount: "" }));
-                    }}
-                    placeholder="0.00"
+            {scanning && (
+              <section className="animate-fade-up flex items-center gap-3.5 rounded-2xl border border-primary/25 bg-primary-fixed/50 p-4">
+                {scanningPreviewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={scanningPreviewUrl}
+                    alt="กำลังสแกนใบเสร็จ"
+                    className="h-14 w-12 shrink-0 rounded-lg border border-border-subtle bg-white object-cover"
                   />
-                </Field>
-              ) : (
-                <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary-fixed/40 px-3.5 py-3">
-                  <div>
-                    <p className="text-label-md text-on-surface-variant">
-                      ยอดจากรายการที่เพิ่มไว้
-                    </p>
-                    <p className="money text-headline-sm font-bold text-primary">
-                      {thb(calculated.subtotal, {
-                        decimals: calculated.subtotal % 1 !== 0,
-                      })}
+                ) : (
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-fixed text-primary">
+                    <Icon
+                      name="progress_activity"
+                      size={24}
+                      className="animate-spin"
+                    />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 text-title-md font-semibold text-primary">
+                    <Icon name="auto_awesome" size={17} />
+                    <span>AI กำลังอ่านใบเสร็จ...</span>
+                  </p>
+                  <p className="mt-0.5 text-label-md text-on-surface-variant">
+                    กำลังแยกรายการอาหาร จำนวน ราคา และ VAT/Service ให้อัตโนมัติ
+                  </p>
+                </div>
+              </section>
+            )}
+
+            {!scanning && source === "ai" && (
+              <section className="animate-fade-up space-y-2.5 rounded-2xl border border-primary/20 bg-surface-container-lowest p-4">
+                <div className="flex items-center gap-3">
+                  {receiptPreviewUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setReceiptPreviewOpen(true)}
+                      aria-label="ดูรูปใบเสร็จเต็มจอ"
+                      className="press h-12 w-10 shrink-0 overflow-hidden rounded-lg border border-border-subtle bg-white"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={receiptPreviewUrl}
+                        alt="รูปใบเสร็จที่สแกน"
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-primary">
+                        <Icon name="auto_awesome" size={13} />
+                        AI สแกนสำเร็จ
+                      </span>
+                      <span className="text-label-md font-semibold text-text-primary">
+                        {items.length} รายการ
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-label-sm text-text-muted">
+                      {scannedReceiptTotal !== null
+                        ? `ยอดบนใบเสร็จ ${thb(scannedReceiptTotal, { decimals: scannedReceiptTotal % 1 !== 0 })} · ตรวจและเลือกคนหารด้านล่าง`
+                        : "ตรวจราคาและเลือกคนหารในแต่ละรายการด้านล่าง"}
                     </p>
                   </div>
-                  <span className="rounded-lg bg-surface-container-lowest px-2.5 py-1 text-label-md font-semibold text-primary">
-                    {items.length} รายการ
-                  </span>
+                  {receiptPreviewUrl ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setReceiptPreviewOpen(true)}
+                    >
+                      ดูรูปบิล
+                    </Button>
+                  ) : null}
                 </div>
-              )}
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-label-lg font-semibold text-text-primary">
-                    หารกับใคร
-                  </p>
-                  <span className="text-label-md text-text-muted">
-                    {participants.length} คน · คนละ{" "}
-                    {perPerson > 0 ? thb(perPerson, { decimals: perPerson % 1 !== 0 }) : "฿0"}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {groupMembers.map((member) => (
-                    <MemberChip
-                      key={member.id}
-                      member={member}
-                      selected={participants.includes(member.id)}
-                      onClick={() => toggleParticipant(member.id)}
-                    />
-                  ))}
-                </div>
-                {errors.participants && (
-                  <p className="text-label-md font-medium text-you-owe">
-                    {errors.participants}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {splitMode === "exact" && (
-            <div className="animate-fade-up space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
-              <div className="flex items-start gap-2 rounded-xl bg-surface-card px-3 py-2.5 text-label-md text-on-surface-variant">
-                <Icon name="info" size={16} className="mt-0.5 shrink-0 text-primary" />
-                <p>
-                  ใส่ยอดที่แต่ละคนต้องรับผิดชอบเอง ระบบจะรวมเป็นยอดบิลให้อัตโนมัติ
-                </p>
-              </div>
-              <div className="divide-y divide-border-subtle">
-                {groupMembers.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <Avatar member={member} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-label-lg font-semibold text-text-primary">
-                        {member.name}
-                      </p>
-                      <p className="text-label-sm text-text-muted">
-                        {member.id === paidById ? "ผู้สำรองจ่าย" : "ลูกหนี้"}
+                {scannedReceiptTotal !== null &&
+                  Math.abs(scannedReceiptTotal - total) > 1 && (
+                    <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-label-sm text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">
+                      <Icon
+                        name="info"
+                        size={16}
+                        className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400"
+                      />
+                      <p>
+                        ยอดที่คำนวณ ({thb(total, { decimals: total % 1 !== 0 })}) ต่างจากยอดท้ายใบเสร็จ (
+                        {thb(scannedReceiptTotal, {
+                          decimals: scannedReceiptTotal % 1 !== 0,
+                        })}
+                        ) อยู่{" "}
+                        {thb(Math.abs(scannedReceiptTotal - total), {
+                          decimals: true,
+                        })}{" "}
+                        — ลองเช็กรายการ ส่วนลด หรือ VAT/Service อีกครั้ง
                       </p>
                     </div>
-                    <div className="w-28 shrink-0">
+                  )}
+              </section>
+            )}
+
+            <section className="space-y-4 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 md:p-5">
+              <Field label="ชื่อบิล" htmlFor="bill-title" error={errors.title}>
+                <TextInput
+                  id="bill-title"
+                  placeholder="เช่น หมูกระทะหลังสอบ"
+                  value={title}
+                  onChange={(event) => {
+                    setTitle(event.target.value);
+                    if (errors.title)
+                      setErrors((previous) => ({ ...previous, title: "" }));
+                  }}
+                />
+              </Field>
+
+              <div className="space-y-2">
+                <p className="text-label-lg font-medium text-text-primary">
+                  หมวดหมู่
+                </p>
+                <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+                  {billIcons.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-label={`เลือกไอคอน ${option}`}
+                      aria-pressed={icon === option}
+                      onClick={() => setIcon(option)}
+                      className={cn(
+                        "press ring-focus grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-colors md:h-10 md:w-10",
+                        icon === option
+                          ? "border-primary/40 bg-primary-fixed text-primary"
+                          : "border-border-subtle bg-surface-container-lowest text-text-muted hover:bg-surface-container-low hover:text-text-primary",
+                      )}
+                    >
+                      <Icon name={option} size={20} filled={icon === option} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-border-subtle/80 pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-label-lg font-medium text-text-primary">
+                    รูปบิล / ใบเสร็จ{" "}
+                    <span className="font-normal text-text-muted">(ไม่บังคับ)</span>
+                  </p>
+                  {receiptPreviewUrl && (
+                    <button
+                      type="button"
+                      onClick={clearBillImage}
+                      className="press rounded-lg px-2 py-1 text-label-sm font-semibold text-you-owe hover:bg-you-owe/10"
+                    >
+                      ลบรูป
+                    </button>
+                  )}
+                </div>
+
+                {receiptPreviewUrl ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface-container-low/50 p-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setReceiptPreviewOpen(true)}
+                      aria-label="ดูรูปบิลเต็มจอ"
+                      className="press h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border-subtle bg-white"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={receiptPreviewUrl}
+                        alt="รูปประกอบบิล"
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-label-md font-semibold text-text-primary">
+                        แนบรูปบิลแล้ว
+                      </p>
+                      <p className="text-label-sm text-text-muted">
+                        เพื่อนทุกคนในกลุ่มจะเห็นรูปนี้ในรายละเอียดบิล
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setReceiptPreviewOpen(true)}
+                      >
+                        ดูรูป
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => billPhotoInputRef.current?.click()}
+                      >
+                        เปลี่ยน
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => billPhotoInputRef.current?.click()}
+                    className="press ring-focus flex min-h-14 w-full items-center gap-3 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-3.5 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-container-lowest text-primary">
+                      <Icon name="add_photo_alternate" size={20} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-label-md font-semibold text-text-primary">
+                        เพิ่มรูปบิลหรือรูปอาหาร
+                      </span>
+                      <span className="block text-label-sm text-text-muted">
+                        รองรับ PNG, JPG, WEBP · แสดงให้เพื่อนดูในหน้าบิล
+                      </span>
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5 border-t border-border-subtle/80 pt-4">
+                <label
+                  htmlFor="bill-note"
+                  className="block text-label-lg font-medium text-text-primary"
+                >
+                  โน้ตเพิ่มเติม{" "}
+                  <span className="font-normal text-text-muted">(ไม่บังคับ)</span>
+                </label>
+                <textarea
+                  id="bill-note"
+                  rows={2}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  placeholder="เช่น จ่ายผ่านบัตรเครดิต ขอเงินคืนภายในวันศุกร์"
+                  className="w-full resize-none rounded-xl border border-border-subtle bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-text-primary placeholder:text-text-muted/65 transition-colors focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-container/20"
+                />
+              </div>
+            </section>
+
+            <section className="space-y-3.5 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 md:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-headline-sm text-text-primary">
+                  วิธีหารบิล
+                </h2>
+                {splitMode === "itemized" && (
+                  <span className="text-label-md text-text-muted">
+                    {items.length} รายการ
+                  </span>
+                )}
+              </div>
+
+              <Segmented
+                value={splitMode}
+                onChange={setSplitMode}
+                options={[
+                  { value: "equal", label: "หารเท่ากัน", icon: "group" },
+                  { value: "exact", label: "ระบุยอด", icon: "payments" },
+                  { value: "itemized", label: "ตามรายการ", icon: "receipt_long" },
+                ]}
+              />
+
+              {splitMode === "equal" && (
+                <div className="animate-fade-up space-y-4 pt-1">
+                  {items.length === 0 ? (
+                    <Field
+                      label="ยอดรวมทั้งบิล"
+                      htmlFor="bill-amount"
+                      error={errors.amount}
+                    >
                       <MoneyInput
-                        value={exactValues[member.id] ?? ""}
+                        id="bill-amount"
+                        value={amount}
                         onChange={(value) => {
-                          setExactValues((previous) => ({
-                            ...previous,
-                            [member.id]: value,
-                          }));
-                          if (errors.exact)
-                            setErrors((previous) => ({ ...previous, exact: "" }));
+                          setAmount(value);
+                          if (errors.amount)
+                            setErrors((previous) => ({
+                              ...previous,
+                              amount: "",
+                            }));
                         }}
                         placeholder="0.00"
                       />
+                    </Field>
+                  ) : (
+                    <div className="flex items-center justify-between rounded-xl bg-surface-container-low px-4 py-3">
+                      <div>
+                        <p className="text-label-sm text-text-muted">
+                          ยอดจากรายการที่เพิ่มไว้
+                        </p>
+                        <p className="money text-headline-sm font-bold text-text-primary">
+                          {thb(calculated.subtotal, {
+                            decimals: calculated.subtotal % 1 !== 0,
+                          })}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-surface-container-lowest px-2.5 py-1 text-label-sm font-semibold text-primary">
+                        {items.length} รายการ
+                      </span>
                     </div>
+                  )}
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-label-lg font-medium text-text-primary">
+                        หารกับใคร
+                      </p>
+                      <span className="money text-label-md text-text-muted">
+                        {participants.length} คน · คนละ{" "}
+                        {perPerson > 0
+                          ? thb(perPerson, { decimals: perPerson % 1 !== 0 })
+                          : "฿0"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {groupMembers.map((member) => (
+                        <MemberChip
+                          key={member.id}
+                          member={member}
+                          selected={participants.includes(member.id)}
+                          onClick={() => toggleParticipant(member.id)}
+                        />
+                      ))}
+                    </div>
+                    {errors.participants && (
+                      <p className="text-label-md font-medium text-you-owe">
+                        {errors.participants}
+                      </p>
+                    )}
                   </div>
-                ))}
-              </div>
-              {errors.exact && (
-                <p className="text-label-md font-medium text-you-owe">
-                  {errors.exact}
-                </p>
-              )}
-              <div className="flex items-center justify-between rounded-xl bg-surface-card px-3.5 py-2.5">
-                <span className="text-label-md text-on-surface-variant">
-                  รวมยอดที่ระบุ
-                </span>
-                <span className="money text-title-md font-bold text-text-primary">
-                  {thb(total, { decimals: total % 1 !== 0 })}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {splitMode === "itemized" && (
-            <div className="animate-fade-up space-y-3">
-              <div className="flex items-center justify-between px-0.5">
-                <div className="flex items-center gap-2">
-                  <Icon name="receipt_long" size={18} className="text-primary" />
-                  <h3 className="text-title-md font-semibold text-text-primary">
-                    รายการในบิล
-                  </h3>
-                </div>
-                <span className="text-label-md text-on-surface-variant">
-                  {items.length} รายการ
-                </span>
-              </div>
-
-              {items.length === 0 && (
-                <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-5 py-9 text-center">
-                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary-fixed text-primary">
-                    <Icon name="playlist_add" size={24} />
-                  </span>
-                  <p className="mt-2 text-title-md font-semibold text-text-primary">
-                    ยังไม่มีรายการ
-                  </p>
-                  <p className="mt-0.5 text-body-md text-on-surface-variant">
-                    สแกนใบเสร็จ หรือเพิ่มรายการเองทีละรายการ
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="soft"
-                    className="mt-3"
-                    onClick={openAddItem}
-                    icon={<Icon name="add" size={18} />}
-                  >
-                    เพิ่มรายการแรก
-                  </Button>
                 </div>
               )}
 
-              <div className="space-y-3">
-                {items.map((item) => {
-                  const itemAmount = item.quantity * item.unitPrice;
-                  const count = item.participantIds.length;
-                  const perItem = count > 0 ? itemAmount / count : 0;
-                  return (
-                    <article
-                      key={item.id}
-                      className="rounded-2xl border border-border-subtle bg-surface-card p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 space-y-0.5">
-                          <h4 className="truncate text-title-md font-semibold text-text-primary">
-                            {item.name}
-                          </h4>
-                          <p className="text-label-md text-on-surface-variant">
-                            {count > 0
-                              ? `หาร ${count} คน · คนละ ${thb(perItem, { decimals: perItem % 1 !== 0 })}`
-                              : "ยังไม่ได้เลือกคนหาร"}
+              {splitMode === "exact" && (
+                <div className="animate-fade-up space-y-3 pt-1">
+                  <div className="divide-y divide-border-subtle">
+                    {groupMembers.map((member) => (
+                      <div
+                        key={member.id}
+                        className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <Avatar member={member} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-label-lg font-semibold text-text-primary">
+                            {member.name}
+                          </p>
+                          <p className="text-label-sm text-text-muted">
+                            {member.id === paidById ? "ผู้สำรองจ่าย" : "ผู้ร่วมหาร"}
                           </p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-0.5">
-                          <span className="money mr-1 text-title-md font-semibold text-text-primary">
-                            {thb(itemAmount, { decimals: itemAmount % 1 !== 0 })}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="แก้ไขรายการ"
-                            onClick={() => openEditItem(item)}
-                            className="press grid h-9 w-9 place-items-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
-                          >
-                            <Icon name="edit" size={17} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="ลบรายการ"
-                            onClick={() => removeItem(item)}
-                            className="press grid h-9 w-9 place-items-center rounded-lg text-on-surface-variant hover:bg-error-container hover:text-error"
-                          >
-                            <Icon name="delete" size={17} />
-                          </button>
+                        <div className="w-32 shrink-0">
+                          <MoneyInput
+                            value={exactValues[member.id] ?? ""}
+                            onChange={(value) => {
+                              setExactValues((previous) => ({
+                                ...previous,
+                                [member.id]: value,
+                              }));
+                              if (errors.exact)
+                                setErrors((previous) => ({
+                                  ...previous,
+                                  exact: "",
+                                }));
+                            }}
+                            placeholder="0.00"
+                          />
                         </div>
                       </div>
+                    ))}
+                  </div>
+                  {errors.exact && (
+                    <p className="text-label-md font-medium text-you-owe">
+                      {errors.exact}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-between rounded-xl bg-surface-container-low px-3.5 py-2.5">
+                    <span className="text-label-md text-text-muted">
+                      รวมยอดที่ระบุ
+                    </span>
+                    <span className="money text-title-md font-bold text-text-primary">
+                      {thb(total, { decimals: total % 1 !== 0 })}
+                    </span>
+                  </div>
+                </div>
+              )}
 
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-subtle/70 pt-3">
-                        {groupMembers.map((member) => {
-                          const selected = item.participantIds.includes(member.id);
-                          return (
-                            <button
-                              key={member.id}
-                              type="button"
-                              aria-pressed={selected}
-                              onClick={() => toggleItemMember(item.id, member.id)}
-                              className={cn(
-                                "press flex h-8 items-center gap-1.5 rounded-lg border px-2 text-label-md transition-all",
-                                selected
-                                  ? "border-primary-container bg-primary-fixed text-primary"
-                                  : "border-border-subtle bg-surface-container-lowest text-on-surface-variant",
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold",
-                                  selected
-                                    ? "bg-primary-container text-white"
-                                    : "bg-surface-container text-on-surface-variant",
-                                )}
-                              >
-                                {member.initial}
-                              </span>
-                              <span>{member.name}</span>
-                            </button>
-                          );
-                        })}
-                        {count < groupMembers.length && (
-                          <button
-                            type="button"
-                            onClick={() => selectAllItems(item.id)}
-                            className="press rounded-lg px-2 py-1 text-label-md font-semibold text-primary hover:bg-primary-fixed/40"
-                          >
-                            ทั้งกลุ่ม
-                          </button>
-                        )}
+              {splitMode === "itemized" && (
+                <div className="animate-fade-up space-y-3.5 pt-1">
+                  {items.length === 0 ? (
+                    <div className="flex flex-col items-center rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-5 py-8 text-center">
+                      <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary-fixed text-primary">
+                        <Icon name="playlist_add" size={22} />
+                      </span>
+                      <p className="mt-2.5 text-title-md font-semibold text-text-primary">
+                        ยังไม่มีรายการในบิล
+                      </p>
+                      <p className="mt-0.5 text-body-md text-text-muted">
+                        สแกนใบเสร็จด้วย AI หรือเพิ่มทีละรายการด้านล่าง
+                      </p>
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                        <Button
+                          size="sm"
+                          onClick={openReceiptPicker}
+                          disabled={scanning}
+                          icon={<Icon name="photo_camera" size={17} />}
+                        >
+                          สแกนบิลด้วย AI
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={openAddItem}
+                          icon={<Icon name="add" size={17} />}
+                        >
+                          เพิ่มรายการเอง
+                        </Button>
                       </div>
-                    </article>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle">
+                      {items.map((item) => {
+                        const itemAmount = item.quantity * item.unitPrice;
+                        const count = item.participantIds.length;
+                        const perItem = count > 0 ? itemAmount / count : 0;
+                        return (
+                          <article
+                            key={item.id}
+                            className="space-y-3 bg-surface-container-lowest p-3.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <h3 className="truncate text-title-md font-semibold text-text-primary">
+                                    {item.name}
+                                  </h3>
+                                  {item.quantity !== 1 && (
+                                    <span className="shrink-0 rounded-md bg-surface-container-low px-1.5 py-0.5 text-label-sm font-semibold text-on-surface-variant">
+                                      ×{item.quantity}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="money mt-0.5 text-label-sm text-text-muted">
+                                  {count > 0
+                                    ? `หาร ${count} คน · คนละ ${thb(perItem, { decimals: perItem % 1 !== 0 })}`
+                                    : "ยังไม่ได้เลือกคนหาร"}
+                                </p>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-0.5">
+                                <span className="money mr-1 text-title-md font-semibold text-text-primary">
+                                  {thb(itemAmount, {
+                                    decimals: itemAmount % 1 !== 0,
+                                  })}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="แก้ไขรายการ"
+                                  onClick={() => openEditItem(item)}
+                                  className="press ring-focus grid h-11 w-11 place-items-center rounded-xl text-text-muted hover:bg-surface-container-low hover:text-text-primary md:h-9 md:w-9"
+                                >
+                                  <Icon name="edit" size={17} />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="ลบรายการ"
+                                  onClick={() => removeItem(item)}
+                                  className="press ring-focus grid h-11 w-11 place-items-center rounded-xl text-text-muted hover:bg-error-container hover:text-error md:h-9 md:w-9"
+                                >
+                                  <Icon name="delete" size={17} />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {groupMembers.map((member) => {
+                                const selected = item.participantIds.includes(
+                                  member.id,
+                                );
+                                return (
+                                  <MemberChip
+                                    key={member.id}
+                                    member={member}
+                                    selected={selected}
+                                    onClick={() =>
+                                      toggleItemMember(item.id, member.id)
+                                    }
+                                  />
+                                );
+                              })}
+                              {count < groupMembers.length && (
+                                <button
+                                  type="button"
+                                  onClick={() => selectAllItems(item.id)}
+                                  className="press ring-focus inline-flex min-h-11 items-center rounded-full px-3 text-label-sm font-semibold text-primary hover:bg-primary-fixed md:min-h-9"
+                                >
+                                  ทั้งกลุ่ม
+                                </button>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {items.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={openAddItem}
+                      className="press ring-focus flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-subtle text-label-lg font-medium text-on-surface-variant transition-colors hover:border-primary/40 hover:bg-primary-fixed/30 hover:text-primary"
+                    >
+                      <Icon name="add" size={19} />
+                      เพิ่มรายการ
+                    </button>
+                  )}
+
+                  {errors.items && (
+                    <p className="text-label-md font-medium text-you-owe">
+                      {errors.items}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right column: Who Paid, VAT/Service, Live Summary (sticky on desktop) */}
+          <div className="space-y-5 lg:sticky lg:top-20 lg:col-span-5">
+            <section
+              aria-label="ใครเป็นคนสำรองจ่าย"
+              className="space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 md:p-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-headline-sm text-text-primary">
+                  ผู้สำรองจ่าย
+                </h2>
+                <span className="rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-primary">
+                  {payerName}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {groupMembers.map((member) => {
+                  const active = paidById === member.id;
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPaidById(member.id)}
+                      className={cn(
+                        "press ring-focus inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-label-md font-medium transition-colors md:min-h-9 md:px-2.5",
+                        active
+                          ? "border-primary/40 bg-primary-fixed font-semibold text-primary"
+                          : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
+                      )}
+                    >
+                      <Avatar member={member} size="xs" />
+                      <span className="max-w-[110px] truncate">
+                        {member.name}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
+            </section>
 
-              <button
-                type="button"
-                onClick={openAddItem}
-                className="press flex h-12 w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border-subtle bg-surface-container-lowest/60 text-label-lg font-semibold text-on-surface-variant transition-all hover:border-primary-container hover:bg-primary-fixed/20 hover:text-primary"
-              >
-                <Icon name="add" size={20} />
-                เพิ่มรายการ
-              </button>
-              {errors.items && (
-                <p className="text-label-md font-medium text-you-owe">
-                  {errors.items}
-                </p>
-              )}
-            </div>
-          )}
-        </section>
-
-        <section
-          className={cn(
-            "space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4",
-            !taxAvailable && "opacity-80",
-          )}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-title-md font-semibold text-text-primary">
-                VAT / Service Charge
-              </h2>
-              <p className="text-label-md text-text-muted">
-                {taxAvailable
-                  ? "เปิดเมื่อใบเสร็จมีภาษีหรือค่าบริการ"
-                  : "โหมดนี้ใช้ยอดที่กรอกเป็นยอดสุทธิ — เพิ่มรายการก่อนเพื่อคิด VAT"}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={taxEnabled}
-              disabled={!taxAvailable}
-              onClick={() => setTaxEnabled((value) => !value)}
+            <section
               className={cn(
-                "relative h-7 w-12 shrink-0 rounded-full transition-colors",
-                taxEnabled ? "bg-primary-container" : "bg-surface-container-high",
-                !taxAvailable && "cursor-not-allowed opacity-50",
+                "space-y-3 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 md:p-5",
+                !taxAvailable && "opacity-75",
               )}
             >
-              <span
-                className={cn(
-                  "absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-all",
-                  taxEnabled ? "left-6" : "left-1",
-                )}
-              />
-            </button>
-          </div>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-title-md font-semibold text-text-primary">
+                    VAT / Service Charge
+                  </h2>
+                  <p className="mt-0.5 text-label-sm text-text-muted">
+                    {taxAvailable
+                      ? "เปิดเมื่อใบเสร็จยังไม่รวมภาษีหรือค่าบริการ"
+                      : "โหมดนี้ใช้ยอดสุทธิ — เพิ่มรายการเพื่อคิด VAT"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={taxEnabled}
+                  disabled={!taxAvailable}
+                  onClick={() => setTaxEnabled((value) => !value)}
+                  className={cn(
+                    "relative h-7 w-12 shrink-0 rounded-full transition-colors",
+                    taxEnabled
+                      ? "bg-[#2563eb] dark:bg-[#3b82f6]"
+                      : "bg-surface-container-high",
+                    !taxAvailable && "cursor-not-allowed opacity-50",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-all",
+                      taxEnabled ? "left-6" : "left-1",
+                    )}
+                  />
+                </button>
+              </div>
 
-          {taxEnabled && (
-            <div className="animate-fade-up grid grid-cols-2 gap-3">
-              <Field label="VAT (%)" htmlFor="vat-percent">
-                <TextInput
-                  id="vat-percent"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  value={vatPercent}
-                  onChange={(event) => setVatPercent(event.target.value)}
-                />
-              </Field>
-              <Field label="Service (%)" htmlFor="service-percent">
-                <TextInput
-                  id="service-percent"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  value={servicePercent}
-                  onChange={(event) => setServicePercent(event.target.value)}
-                />
-              </Field>
-              <div className="col-span-2 flex items-center justify-between rounded-xl bg-surface-card px-3.5 py-2.5 text-label-md">
-                <span className="text-on-surface-variant">
-                  VAT {thb(calculated.vatAmount)} · Service{" "}
-                  {thb(calculated.serviceAmount)}
+              {taxEnabled && (
+                <div className="animate-fade-up grid grid-cols-2 gap-3 pt-1">
+                  <Field label="VAT (%)" htmlFor="vat-percent">
+                    <TextInput
+                      id="vat-percent"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={100}
+                      value={vatPercent}
+                      onChange={(event) => setVatPercent(event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Service (%)" htmlFor="service-percent">
+                    <TextInput
+                      id="service-percent"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={100}
+                      value={servicePercent}
+                      onChange={(event) =>
+                        setServicePercent(event.target.value)
+                      }
+                    />
+                  </Field>
+                  <div className="col-span-2 flex items-center justify-between rounded-xl bg-surface-container-low px-3.5 py-2.5 text-label-sm">
+                    <span className="text-text-muted">
+                      VAT {thb(calculated.vatAmount)} · Service{" "}
+                      {thb(calculated.serviceAmount)}
+                    </span>
+                    <span className="money font-semibold text-text-primary">
+                      +{thb(calculated.vatAmount + calculated.serviceAmount)}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Desktop Live Summary & Save CTA */}
+            <section className="hidden space-y-4 rounded-2xl border border-border-subtle bg-surface-container-lowest p-5 lg:block">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-label-md font-medium text-text-muted">
+                  ยอดรวมทั้งหมด
                 </span>
-                <span className="money font-semibold text-text-primary">
-                  +{thb(calculated.vatAmount + calculated.serviceAmount)}
+                <span className="money text-headline-lg font-bold text-text-primary">
+                  {thb(total, { decimals: total % 1 !== 0 })}
                 </span>
               </div>
-            </div>
-          )}
-        </section>
 
-        <section className="space-y-2 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4">
-          <label
-            htmlFor="bill-note"
-            className="text-title-md font-semibold text-text-primary"
-          >
-            โน้ตเพิ่มเติม
-          </label>
-          <textarea
-            id="bill-note"
-            rows={2}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="เช่น จ่ายผ่านบัตรเครดิต ขอเงินคืนภายในวันศุกร์"
-            className="w-full resize-none rounded-xl border border-border-subtle bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-text-primary placeholder:text-outline/70 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-container/35"
-          />
-        </section>
+              {shareRows.length > 0 && (
+                <div className="space-y-2 border-t border-border-subtle/80 pt-3">
+                  <p className="text-label-sm font-medium text-text-muted">
+                    ส่วนแบ่งแต่ละคน
+                  </p>
+                  <div className="space-y-1.5">
+                    {shareRows.map(({ member, amount: share }) => (
+                      <div
+                        key={member.id}
+                        className="flex items-center justify-between text-body-md"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Avatar member={member} size="xs" />
+                          <span className="truncate text-on-surface-variant">
+                            {member.name}
+                          </span>
+                        </span>
+                        <span className="money font-semibold text-text-primary">
+                          {thb(share, { decimals: share % 1 !== 0 })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-        <div className="flex items-start gap-2.5 rounded-xl bg-primary-fixed/30 px-3.5 py-3 text-label-md text-on-surface-variant">
-          <Icon name="lock" size={16} className="mt-0.5 shrink-0 text-primary" />
-          <p>
-            บิลนี้เลือกผู้ร่วมหารได้เฉพาะสมาชิก {groupMembers.length} คนในกลุ่ม
-            และทุกคนในกลุ่มมีสิทธิ์เพิ่มบิลได้เท่ากัน
-          </p>
+              <Button
+                size="lg"
+                fullWidth
+                onClick={saveBill}
+                disabled={submitting || scanning}
+                loading={submitting}
+                icon={<Icon name="check_circle" size={19} />}
+              >
+                บันทึกบิล
+              </Button>
+            </section>
+          </div>
         </div>
       </main>
 
-      <footer className="safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border-subtle bg-surface-container-lowest/95 px-4 py-3 shadow-[0_-6px_24px_rgba(15,23,42,0.07)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center gap-4">
+      {/* Mobile Sticky Footer CTA */}
+      <footer className="safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border-subtle bg-surface-container-lowest/95 px-4 py-3 backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
           <div className="flex min-w-0 flex-col">
-            <span className="text-label-md text-on-surface-variant">
-              รวมทั้งหมด
-            </span>
-            <span className="money text-display-lg-mobile font-bold leading-tight text-text-primary">
+            <span className="text-label-sm text-text-muted">รวมทั้งหมด</span>
+            <span className="money text-headline-md font-bold leading-tight text-text-primary">
               {thb(total, { decimals: total % 1 !== 0 })}
             </span>
             {splitMode === "equal" && perPerson > 0 && (
-              <span className="text-label-sm text-text-muted">
+              <span className="money text-label-sm text-text-muted">
                 คนละ {thb(perPerson, { decimals: perPerson % 1 !== 0 })}
               </span>
             )}
           </div>
           <Button
             size="lg"
-            fullWidth
             onClick={saveBill}
-            disabled={submitting}
+            disabled={submitting || scanning}
             loading={submitting}
-            className="max-w-[240px]"
+            className="min-w-[160px]"
             icon={<Icon name="check_circle" size={19} />}
           >
             บันทึกบิล
@@ -838,6 +1342,46 @@ function AddBillForm({ group }: { group: Group }) {
           initial={editingItem}
           suggestedParticipants={group.memberIds}
         />
+      )}
+
+      {receiptPreviewOpen && receiptPreviewUrl && (
+        <Modal
+          open
+          onClose={() => setReceiptPreviewOpen(false)}
+          centered
+          size="md"
+          eyebrow={source === "ai" ? "ใบเสร็จที่สแกน" : "รูปประกอบบิล"}
+          title={title || "รูปบิล"}
+          description="รูปนี้จะถูกบันทึกไปพร้อมบิลให้เพื่อนในกลุ่มดูได้"
+          footer={
+            <div className="flex gap-2.5">
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setReceiptPreviewOpen(false);
+                  if (source === "ai") openReceiptPicker();
+                  else billPhotoInputRef.current?.click();
+                }}
+                icon={<Icon name="photo_camera" size={18} />}
+              >
+                {source === "ai" ? "สแกนบิลใหม่" : "เปลี่ยนรูป"}
+              </Button>
+              <Button fullWidth onClick={() => setReceiptPreviewOpen(false)}>
+                ปิด
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid place-items-center overflow-hidden rounded-xl bg-surface-container-low p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={receiptPreviewUrl}
+              alt="รูปใบเสร็จที่สแกน"
+              className="max-h-[65vh] w-auto max-w-full rounded-lg object-contain"
+            />
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -8,7 +8,12 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  let body: { name?: string; emoji?: string; location?: string };
+  let body: {
+    name?: string;
+    emoji?: string;
+    location?: string;
+    imageUrl?: string;
+  };
   try {
     body = await request.json();
   } catch {
@@ -25,6 +30,7 @@ export async function POST(request: NextRequest) {
       name,
       emoji: body.emoji?.trim() || "🎉",
       location: body.location?.trim() || undefined,
+      imageUrl: body.imageUrl?.trim() || undefined,
     });
     return Response.json({ group });
   } catch {

@@ -7,6 +7,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { Brand } from "@/components/layout/brand";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
@@ -89,130 +90,125 @@ export function JoinPage({
   }
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-surface px-4 py-10">
-      <ThemeToggle className="absolute right-4 top-4 z-20 bg-surface-container-lowest/80 shadow-soft backdrop-blur-md" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-fixed/70 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-tertiary-fixed/40 blur-3xl"
-      />
+    <main className="relative flex min-h-dvh flex-col items-center justify-center bg-surface px-4 py-12">
+      <ThemeToggle className="absolute right-4 top-4 border border-border-subtle bg-surface-container-lowest" />
 
-      <div className="relative w-full max-w-md">
-        <div className="mb-6 flex justify-center">
+      <div className="w-full max-w-sm space-y-6">
+        <div className="flex justify-center">
           <Brand href="/groups" />
         </div>
 
         {preview.status === "loading" ? (
-          <div className="flex flex-col items-center rounded-[26px] border border-border-subtle bg-surface-container-lowest p-10 text-center shadow-[0_24px_70px_rgba(15,23,42,0.1)]">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary-fixed text-primary">
-              <Icon name="progress_activity" size={26} className="animate-spin" />
+          <div className="flex flex-col items-center rounded-2xl border border-border-subtle bg-surface-container-lowest p-10 text-center shadow-soft">
+            <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary-fixed text-primary">
+              <Icon name="progress_activity" size={24} className="animate-spin" />
             </span>
-            <p className="mt-4 text-body-md text-on-surface-variant">
+            <p className="mt-3 text-body-md text-text-muted">
               กำลังตรวจสอบคำเชิญ...
             </p>
           </div>
         ) : preview.status === "found" ? (
-          <div className="animate-fade-up overflow-hidden rounded-[26px] border border-border-subtle bg-surface-container-lowest shadow-[0_24px_70px_rgba(15,23,42,0.1)]">
-            <div className="bg-hero px-5 py-7 text-center text-on-primary">
-              <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-white/20 text-4xl backdrop-blur-sm">
-                {preview.group.emoji}
-              </span>
-              <p className="mt-3 text-label-md font-semibold uppercase tracking-[0.16em] text-on-primary/80">
+          <div className="animate-fade-up rounded-2xl border border-border-subtle bg-surface-container-lowest p-6 shadow-soft">
+            <div className="text-center">
+              <GroupAvatar
+                emoji={preview.group.emoji}
+                imageUrl={preview.group.imageUrl}
+                name={preview.group.name}
+                size="xl"
+                className="mx-auto"
+              />
+              <p className="mt-3.5 text-label-sm font-semibold text-primary">
                 คำเชิญเข้าร่วมกลุ่ม
               </p>
-              <h1 className="mt-1 text-headline-md font-bold">
+              <h1 className="mt-1 text-headline-md font-bold text-text-primary">
                 {preview.group.name}
               </h1>
-              <p className="mt-1 text-body-md text-on-primary/85">
+              <p className="mt-1 text-body-md text-text-muted">
                 {preview.group.location ?? "หารค่าใช้จ่ายกับเพื่อนได้ง่ายขึ้น"}
               </p>
             </div>
 
-            <div className="space-y-5 p-5">
-              <div className="flex items-center justify-between rounded-2xl border border-border-subtle bg-surface-card p-3.5">
-                <div className="flex items-center gap-3">
-                  <AvatarStack members={groupMembers} max={4} size="md" />
-                  <div>
-                    <p className="text-label-lg font-semibold text-text-primary">
-                      {preview.group.memberCount} คนในกลุ่ม
-                    </p>
-                    <p className="money text-label-md text-on-surface-variant">
-                      ยอดรวม {thb(preview.group.total)}
-                    </p>
-                  </div>
+            <div className="mt-5 flex items-center justify-between rounded-xl bg-surface-container-low p-3.5">
+              <div className="flex items-center gap-3">
+                <AvatarStack members={groupMembers} max={4} size="sm" />
+                <div>
+                  <p className="text-label-lg font-semibold text-text-primary">
+                    {preview.group.memberCount} คนในกลุ่ม
+                  </p>
+                  <p className="money text-label-sm text-text-muted">
+                    ยอดรวม {thb(preview.group.total)}
+                  </p>
                 </div>
-                <span className="rounded-lg bg-primary-fixed px-2.5 py-1 text-label-sm font-semibold text-primary">
-                  {preview.group.inviteCode}
-                </span>
               </div>
+              <span className="money rounded-lg bg-surface-container-lowest px-2.5 py-1 text-label-sm font-semibold text-primary">
+                {preview.group.inviteCode}
+              </span>
+            </div>
 
-              <div className="space-y-1.5">
-                <p className="text-label-md font-semibold text-on-surface-variant">
-                  สมาชิกในกลุ่ม
-                </p>
-                <p className="text-body-md leading-relaxed text-text-primary">
-                  {groupMembers.map((member) => member.name).join(", ")}
-                </p>
-              </div>
+            {groupMembers.length > 0 && (
+              <p className="mt-3.5 text-center text-label-md leading-relaxed text-text-muted">
+                สมาชิก: {groupMembers.map((member) => member.name).join(", ")}
+              </p>
+            )}
 
+            <div className="mt-6 space-y-3">
               {preview.group.isMember ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 rounded-xl bg-owed-to-you/10 px-3.5 py-2.5 text-label-md text-owed-to-you">
-                    <Icon name="check_circle" size={17} filled />
+                <>
+                  <div className="flex items-center justify-center gap-1.5 rounded-xl bg-owed-to-you/10 px-3 py-2 text-label-md font-medium text-owed-to-you">
+                    <Icon name="check_circle" size={16} filled />
                     คุณเป็นสมาชิกกลุ่มนี้อยู่แล้ว
                   </div>
                   <Button
                     size="lg"
                     fullWidth
                     onClick={() => router.push(`/groups/${preview.group.id}`)}
-                    iconRight={<Icon name="arrow_forward" size={19} />}
+                    iconRight={<Icon name="arrow_forward" size={18} />}
                   >
                     เปิดกลุ่ม
                   </Button>
-                </div>
+                </>
               ) : (
-                <div className="space-y-3">
+                <>
                   <Button
                     size="lg"
                     fullWidth
                     loading={joining}
                     onClick={join}
-                    icon={<Icon name="group_add" size={19} />}
+                    icon={<Icon name="group_add" size={18} />}
                   >
                     เข้าร่วมกลุ่มนี้
                   </Button>
-                  <p className="text-center text-label-md text-text-muted">
-                    การเข้าร่วมจะใช้บัญชี {currentUser.name || "Google ของคุณ"}
+                  <p className="text-center text-label-sm text-text-muted">
+                    เข้าร่วมด้วยบัญชี {currentUser.name || "Google ของคุณ"}
                   </p>
-                </div>
+                </>
               )}
             </div>
           </div>
         ) : (
-          <div className="animate-fade-up rounded-[26px] border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-[0_24px_70px_rgba(15,23,42,0.1)]">
-            <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-error-container text-error">
-              <Icon name={preview.status === "missing" ? "link_off" : "cloud_off"} size={30} />
+          <div className="animate-fade-up rounded-2xl border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-soft">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-error-container text-error">
+              <Icon
+                name={preview.status === "missing" ? "link_off" : "cloud_off"}
+                size={24}
+              />
             </span>
             <h1 className="mt-4 text-headline-sm text-text-primary">
               {preview.status === "missing"
                 ? "ลิงก์เชิญไม่ถูกต้อง"
                 : "โหลดคำเชิญไม่สำเร็จ"}
             </h1>
-            <p className="mt-1 text-body-md leading-relaxed text-on-surface-variant">
+            <p className="mt-1.5 text-body-md leading-relaxed text-text-muted">
               {preview.status === "missing" ? (
                 <>
-                  รหัส{" "}
-                  <span className="font-semibold text-text-primary">
+                  ไม่พบรหัส{" "}
+                  <span className="money font-semibold text-text-primary">
                     {normalized || "—"}
                   </span>{" "}
-                  ไม่พบในระบบ ตรวจสอบลิงก์จากเพื่อนอีกครั้ง
-                  หรือเข้าร่วมด้วยรหัสกลุ่มจากหน้าแรก
+                  ในระบบ ลองตรวจสอบลิงก์จากเพื่อนอีกครั้ง
                 </>
               ) : (
-                "เกิดข้อผิดพลาดชั่วคราว กรุณาลองรีเฟรชหน้านี้อีกครั้ง"
+                "เกิดข้อผิดพลาดชั่วคราว กรุณาลองรีเฟรชหน้าอีกครั้ง"
               )}
             </p>
             <Button
@@ -226,10 +222,9 @@ export function JoinPage({
           </div>
         )}
 
-        <p className="mt-5 text-center text-label-md text-text-muted">
-          ยังไม่มีบัญชี?{" "}
-          <Link href="/" className="font-semibold text-primary hover:underline">
-            เข้าสู่ระบบด้วย Google
+        <p className="text-center text-label-sm text-text-muted">
+          <Link href="/groups" className="font-medium text-primary hover:underline">
+            กลับไปหน้าหลัก
           </Link>
         </p>
       </div>

@@ -60,57 +60,51 @@ export function JoinGroupDialog({
       open={open}
       onClose={close}
       eyebrow="เข้าร่วมกลุ่ม"
-      title="มีรหัสหรือลิงก์เชิญไหม?"
-      description="วางลิงก์เชิญหรือกรอกรหัส 6 ตัวอักษรเพื่อเข้าร่วมกลุ่มกับเพื่อน"
+      title="เข้าร่วมด้วยรหัสหรือลิงก์เชิญ"
+      description="วางลิงก์เชิญหรือกรอกรหัส 6 ตัวอักษรที่เพื่อนส่งให้"
+      size="sm"
       footer={
-        <div className="flex gap-2">
-          <Button variant="secondary" fullWidth onClick={close} disabled={submitting}>
+        <div className="flex gap-2.5">
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={close}
+            disabled={submitting}
+          >
             ยกเลิก
           </Button>
           <Button
             fullWidth
             onClick={submit}
             loading={submitting}
-            icon={<Icon name="login" size={19} />}
+            icon={<Icon name="login" size={18} />}
           >
             เข้าร่วมกลุ่ม
           </Button>
         </div>
       }
     >
-      <div className="space-y-4">
-        <Field
-          label="รหัสกลุ่ม หรือลิงก์เชิญ"
-          htmlFor="invite-code"
-          error={error}
-          hint="ตัวอย่างลิงก์: https://.../join/ABCDEF"
-        >
-          <TextInput
-            id="invite-code"
-            placeholder="ABCDEF"
-            value={value}
-            autoFocus
-            onChange={(event) => {
-              setValue(event.target.value);
-              if (error) setError("");
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") submit();
-            }}
-            className="uppercase tracking-[0.18em]"
-          />
-        </Field>
-
-        <div className="rounded-xl bg-surface-card p-3 text-label-md leading-relaxed text-on-surface-variant">
-          <div className="flex gap-2">
-            <Icon name="info" size={17} className="mt-0.5 shrink-0 text-primary" />
-            <p>
-              สมาชิกทุกคนในกลุ่มดูบิลและเพิ่มค่าใช้จ่ายได้เท่ากัน
-              สิทธิ์ในการหารบิลจะเลือกได้เฉพาะคนในกลุ่มนี้เท่านั้น
-            </p>
-          </div>
-        </div>
-      </div>
+      <Field
+        label="รหัสกลุ่ม หรือลิงก์เชิญ"
+        htmlFor="invite-code"
+        error={error}
+        hint="ตัวอย่าง: ABCDEF หรือ https://.../join/ABCDEF"
+      >
+        <TextInput
+          id="invite-code"
+          placeholder="ABCDEF"
+          value={value}
+          autoFocus
+          onChange={(event) => {
+            setValue(event.target.value);
+            if (error) setError("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") submit();
+          }}
+          className="money uppercase tracking-[0.16em]"
+        />
+      </Field>
     </Modal>
   );
 }

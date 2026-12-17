@@ -36,6 +36,7 @@ interface CreateGroupInput {
   name: string;
   emoji: string;
   location?: string;
+  imageUrl?: string;
 }
 
 interface AppContextValue extends AppState {
@@ -259,6 +260,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         name: input.name,
         emoji: input.emoji,
         location: input.location,
+        imageUrl: input.imageUrl,
       });
       await reload();
       setActiveGroupIdState(data.group.id);

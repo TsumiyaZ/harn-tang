@@ -24,15 +24,15 @@ export function MemberChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "press flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-label-md font-semibold transition-all",
+        "press ring-focus inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-label-md font-medium transition-colors md:min-h-9 md:px-2.5",
         selected
-          ? "border-primary-container bg-primary-fixed text-primary"
-          : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:bg-surface-card",
+          ? "border-primary/40 bg-primary-fixed text-primary"
+          : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
         className,
       )}
     >
       <Avatar member={member} size="xs" tone={selected ? "blue" : "slate"} />
-      <span className="truncate">{member.name}</span>
+      <span className="max-w-[120px] truncate">{member.name}</span>
       {showCheck && selected && (
         <Icon name="check_circle" size={15} filled />
       )}

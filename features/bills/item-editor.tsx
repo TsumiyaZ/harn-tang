@@ -36,7 +36,8 @@ export function ItemEditor({
   );
   const [error, setError] = useState("");
 
-  const amount = Math.max(0, Number(quantity) || 0) * Math.max(0, Number(unitPrice) || 0);
+  const amount =
+    Math.max(0, Number(quantity) || 0) * Math.max(0, Number(unitPrice) || 0);
 
   function toggle(id: string) {
     setParticipantIds((previous) =>
@@ -78,7 +79,7 @@ export function ItemEditor({
       description="ระบุชื่อ ราคา และเลือกว่าใครร่วมหารรายการนี้"
       size="md"
       footer={
-        <div className="flex gap-2">
+        <div className="flex gap-2.5">
           <Button variant="secondary" fullWidth onClick={onClose}>
             ยกเลิก
           </Button>
@@ -130,28 +131,26 @@ export function ItemEditor({
                 onChange={(event) => setUnitPrice(event.target.value)}
                 className="money pr-12"
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-label-md text-on-surface-variant">
+              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-label-md text-text-muted">
                 บาท
               </span>
             </div>
           </Field>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary-fixed/40 px-3.5 py-2.5">
-          <span className="text-label-md font-medium text-on-surface-variant">
-            ราคารวมรายการนี้
-          </span>
-          <span className="money text-title-md font-bold text-primary">
+        <div className="flex items-center justify-between rounded-xl bg-surface-container-low px-4 py-3">
+          <span className="text-label-md text-text-muted">ราคารวมรายการนี้</span>
+          <span className="money text-title-md font-bold text-text-primary">
             {thb(amount, { decimals: amount % 1 !== 0 })}
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <p className="text-label-lg font-semibold text-text-primary">
+            <p className="text-label-lg font-medium text-text-primary">
               ใครร่วมหารรายการนี้
             </p>
-            <span className="text-label-md text-text-muted">
+            <span className="money text-label-sm text-text-muted">
               {participantIds.length} คน · คนละ{" "}
               {participantIds.length > 0
                 ? thb(amount / participantIds.length, {

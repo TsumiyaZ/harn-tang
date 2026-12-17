@@ -15,7 +15,12 @@ import type {
 } from "@/lib/types";
 import { initialsOf, round2, toneForId } from "@/lib/utils";
 import { callRpc, getSupabaseConfig, syncProfile } from "@/lib/supabase";
-import { deletePaymentQr, paymentQrPathFromUrl } from "@/lib/supabase-storage";
+import {
+  deletePaymentQr,
+  mediaPathFromUrl,
+  paymentQrPathFromUrl,
+  type MediaFolder,
+} from "@/lib/supabase-storage";
 
 interface ProfileRow {
   id: string;
@@ -34,6 +39,7 @@ interface GroupRow {
   id: string;
   name: string;
   emoji: string;
+  image_url: string | null;
   invite_code: string;
   location: string | null;
   created_at: string;
@@ -45,6 +51,7 @@ interface BillRow {
   group_id: string;
   title: string;
   icon: string;
+  image_url: string | null;
   paid_by: string;
   split_mode: SplitMode;
   source: BillSource;
@@ -92,6 +99,7 @@ export interface GroupPreview {
   id: string;
   name: string;
   emoji: string;
+  imageUrl?: string;
   inviteCode: string;
   location?: string;
   memberCount: number;
@@ -152,6 +160,7 @@ function mapGroup(row: GroupRow): Group {
     id: row.id,
     name: row.name,
     emoji: row.emoji,
+    imageUrl: row.image_url ?? undefined,
     inviteCode: row.invite_code,
     memberIds: row.member_ids ?? [],
     createdAt: row.created_at,
@@ -165,6 +174,7 @@ function mapBill(row: BillRow): Bill {
     groupId: row.group_id,
     title: row.title,
     icon: row.icon,
+    imageUrl: row.image_url ?? undefined,
     paidById: row.paid_by,
     createdAt: row.created_at,
     items: (row.items ?? []).map((item) => ({
@@ -240,9 +250,18 @@ export async function loadAppState(user: SessionUser): Promise<AppSnapshot> {
   };
 }
 
+function sanitizeMediaImage(
+  value: string | null | undefined,
+  folder: MediaFolder,
+): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  return mediaPathFromUrl(trimmed, folder) ? trimmed : null;
+}
+
 export async function createGroupRecord(
   user: SessionUser,
-  input: { name: string; emoji: string; location?: string },
+  input: { name: string; emoji: string; location?: string; imageUrl?: string },
 ): Promise<Group> {
   const row = await callRpc<GroupRow>("ht_create_group", {
     p_token: token(),
@@ -250,6 +269,7 @@ export async function createGroupRecord(
     p_name: input.name,
     p_emoji: input.emoji,
     p_location: input.location ?? null,
+    p_image_url: sanitizeMediaImage(input.imageUrl, "groups"),
   });
 
   if (!row) throw new Error("create_group_failed");
@@ -278,6 +298,7 @@ export async function previewGroupRecord(
         id: string;
         name: string;
         emoji: string;
+        image_url: string | null;
         invite_code: string;
         location: string | null;
         member_count: number;
@@ -298,6 +319,7 @@ export async function previewGroupRecord(
     id: result.id,
     name: result.name,
     emoji: result.emoji,
+    imageUrl: result.image_url ?? undefined,
     inviteCode: result.invite_code,
     location: result.location ?? undefined,
     memberCount: num(result.member_count),
@@ -354,6 +376,7 @@ export async function addBillRecord(
     id,
     title: input.title.trim(),
     icon: input.icon || "receipt_long",
+    imageUrl: sanitizeMediaImage(input.imageUrl, "bills"),
     paidById: input.paidById,
     splitMode: input.splitMode,
     source: input.source ?? "manual",
