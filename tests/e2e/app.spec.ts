@@ -310,6 +310,53 @@ test.describe("Harn-Tang E2E flows", () => {
       page.getByRole("heading", { name: "สวัสดี ต้น" }),
     ).toBeVisible();
 
+    // Pull-to-refresh at top of page triggers silent /api/state refresh and shows completion pill
+    const stateRefreshPromise = page.waitForRequest(
+      (req) => req.url().endsWith("/api/state") && req.method() === "GET",
+    );
+    await page.evaluate(() => {
+      const target = document.querySelector("main") ?? document.body;
+      const makeTouch = (y: number) =>
+        new Touch({
+          identifier: 1,
+          target,
+          clientX: 195,
+          clientY: y,
+          pageX: 195,
+          pageY: y,
+        });
+      target.dispatchEvent(
+        new TouchEvent("touchstart", {
+          bubbles: true,
+          cancelable: true,
+          touches: [makeTouch(120)],
+          targetTouches: [makeTouch(120)],
+          changedTouches: [makeTouch(120)],
+        }),
+      );
+      target.dispatchEvent(
+        new TouchEvent("touchmove", {
+          bubbles: true,
+          cancelable: true,
+          touches: [makeTouch(360)],
+          targetTouches: [makeTouch(360)],
+          changedTouches: [makeTouch(360)],
+        }),
+      );
+      target.dispatchEvent(
+        new TouchEvent("touchend", {
+          bubbles: true,
+          cancelable: true,
+          touches: [],
+          targetTouches: [],
+          changedTouches: [makeTouch(360)],
+        }),
+      );
+    });
+    await stateRefreshPromise;
+    await expect(page.getByText("อัปเดตแล้ว")).toBeVisible();
+    await expect(page.getByText("อัปเดตแล้ว")).toHaveCount(0, { timeout: 3000 });
+
     // Open mobile notification bottom sheet
     await page
       .getByRole("button", { name: /การแจ้งเตือน/ })

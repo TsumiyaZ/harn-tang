@@ -2,12 +2,19 @@
 
 import { useApp } from "@/components/providers/app-provider";
 import { Icon } from "@/components/ui/icon";
+import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { PageSkeleton } from "./page-skeleton";
 import type { ReactNode } from "react";
 import { DesktopSidebar } from "./desktop-nav";
 
-export function AppShell({ children }: { children: ReactNode }) {
-  const { loading, error } = useApp();
+export function AppShell({
+  children,
+  pullToRefresh = true,
+}: {
+  children: ReactNode;
+  pullToRefresh?: boolean;
+}) {
+  const { loading, error, refresh } = useApp();
 
   if (loading) {
     return <PageSkeleton label="กำลังโหลดข้อมูลของคุณ..." />;
@@ -42,9 +49,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh bg-surface text-text-primary">
       <DesktopSidebar />
-      <div className="flex min-w-0 flex-1 flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pb-8">
+      <PullToRefresh
+        enabled={pullToRefresh}
+        onRefresh={refresh}
+        className="pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pb-8"
+      >
         {children}
-      </div>
+      </PullToRefresh>
     </div>
   );
 }

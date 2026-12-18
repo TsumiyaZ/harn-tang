@@ -90,6 +90,7 @@ export function GroupPage({
         title={group.name}
         subtitle={`สมาชิก ${groupMembers.length} คน`}
         backHref="/groups"
+        showBackButton="desktop"
         actions={
           <IconButton
             icon="settings"

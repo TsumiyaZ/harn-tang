@@ -80,6 +80,7 @@ interface AppContextValue extends AppState {
   markAsRead: (notificationId: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   reload: () => Promise<void>;
+  refresh: () => Promise<boolean>;
 }
 
 const EMPTY_PAYMENT_PROFILE: PaymentProfile = {
@@ -243,7 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fetchState = useCallback(
-    async (options?: { silent?: boolean }) => {
+    async (options?: { silent?: boolean }): Promise<boolean> => {
       const silent = options?.silent ?? false;
       try {
         const response = await fetch("/api/state", {
@@ -253,17 +254,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         if (response.status === 401) {
           if (window.location.pathname !== "/") router.replace("/");
-          return;
+          return false;
         }
 
         if (!response.ok) throw new Error("state_unavailable");
 
         const snapshot = (await response.json()) as AppSnapshot;
         applySnapshot(snapshot);
+        return true;
       } catch {
         if (!silent) {
           setError("state_unavailable");
         }
+        return false;
       } finally {
         if (!silent) {
           setLoading(false);
@@ -275,6 +278,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     await fetchState({ silent: false });
+  }, [fetchState]);
+
+  const refresh = useCallback(async () => {
+    return fetchState({ silent: true });
   }, [fetchState]);
 
   const scheduleSync = useCallback(
@@ -663,6 +670,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markAsRead,
       markAllAsRead,
       reload,
+      refresh,
     }),
     [
       state,
@@ -689,6 +697,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markAsRead,
       markAllAsRead,
       reload,
+      refresh,
     ],
   );
 

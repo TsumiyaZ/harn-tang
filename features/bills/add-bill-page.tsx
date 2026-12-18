@@ -567,6 +567,9 @@ function AddBillForm({
       setScannedReceiptFile(nextScannedFile);
       setScanningPreviewUrl(null);
 
+      if (receipt.title?.trim()) {
+        setTitle(receipt.title.trim());
+      }
       setIcon(nextIcon);
       setItems(scannedItems);
       setSplitMode("itemized");
@@ -593,7 +596,7 @@ function AddBillForm({
 
       setErrors({});
       toast(
-        `AI อ่านใบเสร็จแล้ว แยกได้ ${scannedItems.length} รายการ — ตั้งชื่อบิลและเลือกคนหารได้เลย`,
+        `AI อ่านใบเสร็จแล้ว แยกได้ ${scannedItems.length} รายการ — เลือกคนหารแต่ละรายการได้เลย`,
         "success",
       );
     } catch {
