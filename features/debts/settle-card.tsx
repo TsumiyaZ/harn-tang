@@ -56,6 +56,7 @@ const SLIP_CLIENT_MAX_BYTES = 5 * 1024 * 1024;
 export function SettleCard({
   other,
   balance,
+  billId,
   groupName,
   paymentProfile,
   onSettle,
@@ -63,6 +64,7 @@ export function SettleCard({
 }: {
   other: Member;
   balance: number;
+  billId?: string;
   groupName?: string;
   paymentProfile: PaymentProfile;
   onSettle: (amount: number, slip: SettlementSlip | null) => Promise<void>;
@@ -287,6 +289,7 @@ export function SettleCard({
       const form = new FormData();
       form.append("file", prepared);
       form.append("otherId", other.id);
+      if (billId) form.append("billId", billId);
       form.append("expectedAmount", qrAmount.toFixed(2));
 
       const response = await fetch("/api/settlements/verify-slip", {

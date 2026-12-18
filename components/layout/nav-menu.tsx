@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { useToast } from "@/components/ui/toast";
-import { debtSummary, pairBalances } from "@/lib/finance";
+import { billDebts, debtSummary } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 
 type NavKey = "groups" | "history" | "debts" | "profile";
@@ -27,11 +27,11 @@ export function NavMenu({ className }: { className?: string }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const pairs = useMemo(
-    () => pairBalances(ledger, currentUserId),
+  const debts = useMemo(
+    () => billDebts(ledger, currentUserId),
     [ledger, currentUserId],
   );
-  const { youOwe } = useMemo(() => debtSummary(pairs), [pairs]);
+  const { youOwe } = useMemo(() => debtSummary(debts), [debts]);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -131,7 +131,7 @@ export function NavMenu({ className }: { className?: string }) {
                   )}
                 >
                   <span>{item.label}</span>
-                  {item.key === "debts" && pairs.length > 0 && (
+                  {item.key === "debts" && debts.length > 0 && (
                     <span
                       className={cn(
                         "money tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold",
@@ -140,7 +140,7 @@ export function NavMenu({ className }: { className?: string }) {
                           : "bg-owed-to-you/12 text-owed-to-you",
                       )}
                     >
-                      {pairs.length}
+                      {debts.length}
                     </span>
                   )}
                 </Link>

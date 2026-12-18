@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/icon";
 import { GroupCard } from "./group-card";
 import { CreateGroupDialog } from "./create-group-dialog";
 import { JoinGroupDialog } from "./join-group-dialog";
-import { debtSummary, groupNet, groupTotal, pairBalances } from "@/lib/finance";
+import { billDebts, debtSummary, groupNet, groupTotal } from "@/lib/finance";
 import { thb } from "@/lib/utils";
 
 export function GroupsPage() {
@@ -33,7 +33,7 @@ export function GroupsPage() {
   );
 
   const summary = useMemo(
-    () => debtSummary(pairBalances(ledger, currentUserId)),
+    () => debtSummary(billDebts(ledger, currentUserId)),
     [ledger, currentUserId],
   );
 

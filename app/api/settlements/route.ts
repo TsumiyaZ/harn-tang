@@ -8,7 +8,12 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  let body: { otherId?: string; amount?: number; slip?: SettlementSlip | null };
+  let body: {
+    otherId?: string;
+    amount?: number;
+    slip?: SettlementSlip | null;
+    billId?: string;
+  };
   try {
     body = await request.json();
   } catch {
@@ -26,6 +31,7 @@ export async function POST(request: NextRequest) {
       otherId,
       amount,
       slip: body.slip ?? null,
+      billId: typeof body.billId === "string" ? body.billId.trim() : undefined,
     });
     return Response.json({ settled });
   } catch (error) {

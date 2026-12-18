@@ -9,7 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Brand } from "./brand";
-import { debtSummary, pairBalances } from "@/lib/finance";
+import { billDebts, debtSummary } from "@/lib/finance";
 
 type NavKey = "groups" | "history" | "debts" | "profile";
 
@@ -48,11 +48,11 @@ export function DesktopSidebar() {
       ? routeGroupId
       : activeGroupId || myGroups[0]?.id || "";
 
-  const pairs = useMemo(
-    () => pairBalances(ledger, currentUserId),
+  const debts = useMemo(
+    () => billDebts(ledger, currentUserId),
     [ledger, currentUserId],
   );
-  const { youOwe } = useMemo(() => debtSummary(pairs), [pairs]);
+  const { youOwe } = useMemo(() => debtSummary(debts), [debts]);
 
   const isNavActive = (key: NavKey) => {
     if (key === "groups") {
@@ -118,7 +118,7 @@ export function DesktopSidebar() {
                   <Icon name={item.icon} size={20} filled={active} />
                   <span className="truncate">{item.label}</span>
                 </span>
-                {item.key === "debts" && pairs.length > 0 && (
+                {item.key === "debts" && debts.length > 0 && (
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-semibold",
@@ -127,7 +127,7 @@ export function DesktopSidebar() {
                         : "bg-owed-to-you/12 text-owed-to-you",
                     )}
                   >
-                    {pairs.length}
+                    {debts.length}
                   </span>
                 )}
               </Link>

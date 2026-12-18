@@ -11,7 +11,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { pairBalances } from "@/lib/finance";
+import { billDebts } from "@/lib/finance";
 import type { Bill } from "@/lib/types";
 import { cn, formatDateTime, thb } from "@/lib/utils";
 
@@ -92,15 +92,13 @@ function BillDetail({ bill }: { bill: Bill }) {
       });
   }, [bill.shares, bill.paidById, memberById]);
 
-  const dueToPayer = useMemo(() => {
+  const myDueForBill = useMemo(() => {
     if (isPayer) return 0;
-    const pair = pairBalances(ledger, currentUserId).find(
-      (row) => row.memberId === bill.paidById,
+    const debt = billDebts(ledger, currentUserId).find(
+      (row) => row.billId === bill.id && row.amount < 0,
     );
-    return pair && pair.amount < 0 ? Math.abs(pair.amount) : 0;
-  }, [isPayer, ledger, currentUserId, bill.paidById]);
-
-  const myDueForBill = Math.min(myShare, dueToPayer);
+    return debt ? Math.abs(debt.amount) : 0;
+  }, [isPayer, ledger, currentUserId, bill.id]);
 
   async function shareBill() {
     const url = `${window.location.origin}/bills/${bill.id}`;
@@ -330,7 +328,7 @@ function BillDetail({ bill }: { bill: Bill }) {
               <section
                 className={cn(
                   "rounded-2xl border p-4",
-                  dueToPayer > 0.004
+                  myDueForBill > 0.004
                     ? "border-you-owe/25 bg-you-owe/8"
                     : "border-owed-to-you/25 bg-owed-to-you/8",
                 )}
@@ -338,31 +336,30 @@ function BillDetail({ bill }: { bill: Bill }) {
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-label-sm text-on-surface-variant">
-                      {dueToPayer > 0.004
-                        ? `ยอดค้างจ่าย ${payer?.name ?? "เพื่อน"}`
+                      {myDueForBill > 0.004
+                        ? `ยอดค้างจ่าย ${payer?.name ?? "เพื่อน"} (บิลนี้)`
                         : "บิลนี้เคลียร์แล้ว"}
                     </p>
                     <p
                       className={cn(
-                        "money mt-0.5 text-headline-md font-bold",
-                        dueToPayer > 0.004
+                        "money tabular-nums mt-0.5 text-headline-md font-bold",
+                        myDueForBill > 0.004
                           ? "text-you-owe"
                           : "text-owed-to-you",
                       )}
                     >
-                      {dueToPayer > 0.004
-                        ? thb(dueToPayer, { decimals: dueToPayer % 1 !== 0 })
+                      {myDueForBill > 0.004
+                        ? thb(myDueForBill, { decimals: myDueForBill % 1 !== 0 })
                         : `ส่วนของคุณ ${thb(myShare, { decimals: myShare % 1 !== 0 })}`}
                     </p>
-                    {myDueForBill > 0.004 &&
-                      dueToPayer > myDueForBill + 0.004 && (
-                        <p className="mt-0.5 text-label-sm text-text-muted">
-                          เฉพาะบิลนี้{" "}
-                          {thb(myShare, { decimals: myShare % 1 !== 0 })}
-                        </p>
-                      )}
+                    {myDueForBill > 0.004 && myShare - myDueForBill > 0.004 && (
+                      <p className="money tabular-nums mt-0.5 text-label-sm text-text-muted">
+                        คงเหลือจากส่วนของคุณ{" "}
+                        {thb(myShare, { decimals: myShare % 1 !== 0 })}
+                      </p>
+                    )}
                   </div>
-                  {dueToPayer > 0.004 && (
+                  {myDueForBill > 0.004 && (
                     <Button size="sm" onClick={goSettle} className="shrink-0">
                       เคลียร์ยอด
                     </Button>

@@ -1,5 +1,11 @@
 import type { SessionUser } from "@/lib/auth";
-import { buildSettlementEntries, calculateBill, pairBalances } from "@/lib/finance";
+import {
+  billDebts,
+  buildBillSettlementEntry,
+  buildSettlementEntries,
+  calculateBill,
+  pairBalances,
+} from "@/lib/finance";
 import type {
   AppNotification,
   AppSnapshot,
@@ -569,6 +575,7 @@ export async function recordSettlement(
     otherId: string;
     amount: number;
     slip?: SettlementSlip | null;
+    billId?: string;
   },
 ): Promise<number> {
   if (!input.otherId || input.otherId === user.sub) {
@@ -579,30 +586,59 @@ export async function recordSettlement(
   const other = state.members.find((member) => member.id === input.otherId);
   if (!other) throw new Error("unknown_member");
 
-  const pair = pairBalances(state.ledger, user.sub).find(
-    (row) => row.memberId === input.otherId,
-  );
-  const outstanding = Math.abs(pair?.amount ?? 0);
-  const amount = round2(Math.min(Math.max(Number(input.amount) || 0, 0), outstanding));
-  if (amount <= 0.004) return 0;
+  const now = new Date().toISOString();
+  const billId = input.billId?.trim() || undefined;
 
-  const groupIds = state.groups
-    .filter(
-      (group) =>
-        group.memberIds.includes(user.sub) &&
-        group.memberIds.includes(input.otherId),
-    )
-    .map((group) => group.id);
+  let result: { entries: LedgerEntry[]; settled: number };
+  let amount: number;
 
-  const result = buildSettlementEntries({
-    ledger: state.ledger,
-    meId: user.sub,
-    otherId: input.otherId,
-    amount,
-    groupIds,
-    createdAt: new Date().toISOString(),
-    makeId: () => crypto.randomUUID(),
-  });
+  if (billId) {
+    const debt = billDebts(state.ledger, user.sub).find(
+      (row) => row.billId === billId && row.memberId === input.otherId,
+    );
+    if (!debt) return 0;
+
+    const outstanding = Math.abs(debt.amount);
+    amount = round2(
+      Math.min(Math.max(Number(input.amount) || 0, 0), outstanding),
+    );
+    if (amount <= 0.004) return 0;
+
+    result = buildBillSettlementEntry({
+      debt,
+      meId: user.sub,
+      amount,
+      createdAt: now,
+      makeId: () => crypto.randomUUID(),
+    });
+  } else {
+    const pair = pairBalances(state.ledger, user.sub).find(
+      (row) => row.memberId === input.otherId,
+    );
+    const outstanding = Math.abs(pair?.amount ?? 0);
+    amount = round2(
+      Math.min(Math.max(Number(input.amount) || 0, 0), outstanding),
+    );
+    if (amount <= 0.004) return 0;
+
+    const groupIds = state.groups
+      .filter(
+        (group) =>
+          group.memberIds.includes(user.sub) &&
+          group.memberIds.includes(input.otherId),
+      )
+      .map((group) => group.id);
+
+    result = buildSettlementEntries({
+      ledger: state.ledger,
+      meId: user.sub,
+      otherId: input.otherId,
+      amount,
+      groupIds,
+      createdAt: now,
+      makeId: () => crypto.randomUUID(),
+    });
+  }
 
   if (result.entries.length === 0) return 0;
 

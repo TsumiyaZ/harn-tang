@@ -64,6 +64,7 @@ interface AppContextValue extends AppState {
     otherId: string,
     amount: number,
     slip?: SettlementSlip | null,
+    billId?: string,
   ) => Promise<number>;
   updatePaymentProfile: (patch: Partial<PaymentProfile>) => Promise<void>;
   updateProfile: (patch: Partial<Profile>) => Promise<void>;
@@ -512,11 +513,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const settleUp = useCallback(
-    async (otherId: string, amount: number, slip?: SettlementSlip | null) => {
+    async (
+      otherId: string,
+      amount: number,
+      slip?: SettlementSlip | null,
+      billId?: string,
+    ) => {
       const data = await requestJson<{ settled: number }>("/api/settlements", {
         otherId,
         amount,
         slip,
+        billId,
       });
       await reload();
       return data.settled;

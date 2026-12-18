@@ -1,5 +1,6 @@
 import type {
   Bill,
+  BillDebt,
   CalculatedBill,
   LedgerEntry,
   NewBillInput,
@@ -202,17 +203,164 @@ export function pairBalances(
     .sort((a, b) => a.amount - b.amount);
 }
 
-export function debtSummary(pairs: PairBalance[]) {
+export function debtSummary(items: Array<{ amount: number }>) {
   let owedToYou = 0;
   let youOwe = 0;
-  for (const pair of pairs) {
-    if (pair.amount > 0) owedToYou += pair.amount;
-    else youOwe += Math.abs(pair.amount);
+  for (const item of items) {
+    if (item.amount > 0) owedToYou += item.amount;
+    else youOwe += Math.abs(item.amount);
   }
   return {
     owedToYou: round2(owedToYou),
     youOwe: round2(youOwe),
   };
+}
+
+/**
+ * Unpaid debts separated per bill (never merging separate bills into one balance).
+ * - Bill-linked settlements (`entry.billId`) offset that exact bill.
+ * - Legacy settlements without `billId` offset the oldest unpaid bill(s) in the
+ *   same group & direction (FIFO) so historical data stays accurate.
+ */
+export function billDebts(
+  ledger: LedgerEntry[],
+  memberId: string,
+  groupId?: string,
+): BillDebt[] {
+  interface MutableDebt extends BillDebt {
+    remaining: number;
+  }
+
+  const byBillKey = new Map<string, MutableDebt>();
+  const billSettlements: LedgerEntry[] = [];
+  const legacySettlements: LedgerEntry[] = [];
+
+  for (const entry of ledger) {
+    if (groupId && entry.groupId !== groupId) continue;
+    const involvesMe =
+      (entry.fromId === memberId && entry.toId !== memberId) ||
+      (entry.toId === memberId && entry.fromId !== memberId);
+    if (!involvesMe) continue;
+
+    if (entry.kind === "bill") {
+      const otherId = entry.fromId === memberId ? entry.toId : entry.fromId;
+      const signed =
+        entry.fromId === memberId ? -entry.amount : entry.amount;
+      const billKey = entry.billId ?? entry.id;
+      const id = `${billKey}:${otherId}`;
+      const existing = byBillKey.get(id);
+
+      if (existing) {
+        existing.originalAmount = round2(existing.originalAmount + Math.abs(signed));
+        existing.remaining = round2(existing.remaining + signed);
+      } else {
+        byBillKey.set(id, {
+          id,
+          billId: billKey,
+          groupId: entry.groupId,
+          memberId: otherId,
+          amount: signed,
+          originalAmount: round2(Math.abs(signed)),
+          remaining: round2(signed),
+          createdAt: entry.createdAt,
+        });
+      }
+    } else if (entry.kind === "settlement") {
+      if (entry.billId) {
+        billSettlements.push(entry);
+      } else {
+        legacySettlements.push(entry);
+      }
+    }
+  }
+
+  // 1) Apply bill-specific settlements directly to their matching bill obligation.
+  for (const entry of billSettlements) {
+    const otherId = entry.fromId === memberId ? entry.toId : entry.fromId;
+    const delta = entry.fromId === memberId ? -entry.amount : entry.amount;
+    const target = byBillKey.get(`${entry.billId}:${otherId}`);
+    if (!target) continue;
+
+    // Only apply settlement in the offsetting direction, never flipping sign past 0.
+    if (target.remaining < 0 && delta > 0) {
+      target.remaining = round2(Math.min(0, target.remaining + delta));
+    } else if (target.remaining > 0 && delta < 0) {
+      target.remaining = round2(Math.max(0, target.remaining + delta));
+    }
+  }
+
+  // 2) Apply legacy unlinked settlements FIFO to oldest unpaid bills in the same group.
+  const orderedDebts = Array.from(byBillKey.values()).sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
+  const orderedLegacy = legacySettlements.sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
+
+  for (const entry of orderedLegacy) {
+    const otherId = entry.fromId === memberId ? entry.toId : entry.fromId;
+    // Reverse entry: toId === me cancels my debt (remaining < 0); fromId === me cancels their debt (remaining > 0)
+    const cancelsMyDebt = entry.toId === memberId;
+    let pool = round2(entry.amount);
+
+    for (const debt of orderedDebts) {
+      if (pool <= 0.004) break;
+      if (debt.groupId !== entry.groupId || debt.memberId !== otherId) continue;
+
+      if (cancelsMyDebt && debt.remaining < -0.004) {
+        const take = round2(Math.min(pool, Math.abs(debt.remaining)));
+        debt.remaining = round2(debt.remaining + take);
+        pool = round2(pool - take);
+      } else if (!cancelsMyDebt && debt.remaining > 0.004) {
+        const take = round2(Math.min(pool, debt.remaining));
+        debt.remaining = round2(debt.remaining - take);
+        pool = round2(pool - take);
+      }
+    }
+  }
+
+  return Array.from(byBillKey.values())
+    .filter((debt) => Math.abs(debt.remaining) > 0.004)
+    .map((debt) => ({
+      id: debt.id,
+      billId: debt.billId,
+      groupId: debt.groupId,
+      memberId: debt.memberId,
+      amount: round2(debt.remaining),
+      originalAmount: debt.originalAmount,
+      createdAt: debt.createdAt,
+    }))
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+}
+
+/** Create a single reverse ledger entry linked directly to one specific bill. */
+export function buildBillSettlementEntry(options: {
+  debt: BillDebt;
+  meId: string;
+  amount: number;
+  createdAt: string;
+  makeId: () => string;
+}): { entries: LedgerEntry[]; settled: number } {
+  const { debt, meId, amount, createdAt, makeId } = options;
+  const outstanding = Math.abs(debt.amount);
+  const take = round2(Math.min(Math.max(Number(amount) || 0, 0), outstanding));
+  if (take <= 0.004) return { entries: [], settled: 0 };
+
+  const entry: LedgerEntry = {
+    id: makeId(),
+    groupId: debt.groupId,
+    fromId: debt.amount < 0 ? debt.memberId : meId,
+    toId: debt.amount < 0 ? meId : debt.memberId,
+    amount: take,
+    kind: "settlement",
+    billId: debt.billId,
+    createdAt,
+  };
+
+  return { entries: [entry], settled: take };
 }
 
 export function pairNetForGroup(

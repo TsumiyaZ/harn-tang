@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 import { checkSlipDuplicate, loadAppState } from "@/lib/app-data";
-import { pairBalances } from "@/lib/finance";
+import { billDebts, pairBalances } from "@/lib/finance";
 import {
   SLIP_MAX_BYTES,
   isAllowedSlipType,
@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
 
   const file = form.get("file");
   const otherId = String(form.get("otherId") ?? "").trim();
+  const billId = String(form.get("billId") ?? "").trim() || undefined;
   const expectedAmount = Number(form.get("expectedAmount"));
 
   if (!(file instanceof File)) {
@@ -61,10 +62,17 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: "unknown_member" }, { status: 404 });
     }
 
-    const pair = pairBalances(state.ledger, session.sub).find(
-      (row) => row.memberId === otherId,
-    );
-    const paying = (pair?.amount ?? -1) < 0;
+    const matchedBillDebt = billId
+      ? billDebts(state.ledger, session.sub).find(
+          (row) => row.billId === billId && row.memberId === otherId,
+        )
+      : undefined;
+    const pair = matchedBillDebt
+      ? undefined
+      : pairBalances(state.ledger, session.sub).find(
+          (row) => row.memberId === otherId,
+        );
+    const paying = (matchedBillDebt?.amount ?? pair?.amount ?? -1) < 0;
 
     // Identify the transfer recipient (creditor) depending on debt direction.
     const creditor: SlipCreditorInfo = paying

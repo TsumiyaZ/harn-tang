@@ -129,6 +129,19 @@ export interface PairBalance {
   amount: number;
 }
 
+export interface BillDebt {
+  /** Unique obligation key (`${billId}:${memberId}`). */
+  id: string;
+  billId: string;
+  groupId: string;
+  memberId: string;
+  /** Positive = they owe you for this bill. Negative = you owe them for this bill. */
+  amount: number;
+  /** Original share owed on this bill before partial settlements. */
+  originalAmount: number;
+  createdAt: string;
+}
+
 export type NotificationType = "new_bill" | "settle_up";
 
 export interface AppNotification {
