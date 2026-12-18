@@ -6,12 +6,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import type { SettlementSlip } from "@/lib/app-data";
+import { getRealtimeClient } from "@/lib/supabase-browser";
 import type {
+  AppNotification,
   AppSnapshot,
   Bill,
   Group,
@@ -20,6 +23,7 @@ import type {
   NewBillInput,
   PaymentProfile,
   Profile,
+  RealtimeConfig,
 } from "@/lib/types";
 
 interface AppState {
@@ -28,6 +32,7 @@ interface AppState {
   groups: Group[];
   bills: Bill[];
   ledger: LedgerEntry[];
+  notifications: AppNotification[];
   profile: Profile;
   paymentProfile: PaymentProfile;
 }
@@ -45,6 +50,7 @@ interface AppContextValue extends AppState {
   currentUser: Member;
   activeGroupId: string;
   debtFilter: string;
+  unreadCount: number;
   memberById: (id: string) => Member | undefined;
   groupById: (id: string) => Group | undefined;
   billById: (id: string) => Bill | undefined;
@@ -61,6 +67,8 @@ interface AppContextValue extends AppState {
   ) => Promise<number>;
   updatePaymentProfile: (patch: Partial<PaymentProfile>) => Promise<void>;
   updateProfile: (patch: Partial<Profile>) => Promise<void>;
+  markAsRead: (notificationId: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
   reload: () => Promise<void>;
 }
 
@@ -80,6 +88,7 @@ const EMPTY_STATE: AppState = {
   groups: [],
   bills: [],
   ledger: [],
+  notifications: [],
   profile: { name: "", email: "", tone: "blue" },
   paymentProfile: EMPTY_PAYMENT_PROFILE,
 };
@@ -95,6 +104,47 @@ class ApiError extends Error {
 }
 
 const STATE_TIMEOUT_MS = 15_000;
+const REALTIME_SYNC_DEBOUNCE_MS = 250;
+
+interface RealtimeNotificationPayload {
+  id?: string;
+  user_id?: string;
+  actor_id?: string;
+  group_id?: string;
+  expense_id?: string | null;
+  type?: string;
+  title?: string;
+  message?: string;
+  amount?: number | string | null;
+  is_read?: boolean;
+  created_at?: string;
+}
+
+function mapRealtimeNotification(
+  raw: RealtimeNotificationPayload,
+): AppNotification | null {
+  if (!raw.id || !raw.user_id || !raw.actor_id || !raw.group_id) return null;
+  const parsedAmount =
+    raw.amount === null || raw.amount === undefined ? undefined : Number(raw.amount);
+  const amount =
+    parsedAmount !== undefined && Number.isFinite(parsedAmount) && parsedAmount > 0.004
+      ? parsedAmount
+      : undefined;
+
+  return {
+    id: raw.id,
+    userId: raw.user_id,
+    actorId: raw.actor_id,
+    groupId: raw.group_id,
+    expenseId: raw.expense_id ?? undefined,
+    type: raw.type === "settle_up" ? "settle_up" : "new_bill",
+    title: raw.title ?? "",
+    message: raw.message ?? "",
+    amount,
+    isRead: Boolean(raw.is_read),
+    createdAt: raw.created_at ?? new Date().toISOString(),
+  };
+}
 
 async function requestJson<T>(
   url: string,
@@ -129,20 +179,49 @@ function normalizeInviteCode(value: string) {
 export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<AppState>(EMPTY_STATE);
+  const [realtimeConfig, setRealtimeConfig] = useState<RealtimeConfig | null>(null);
   const [activeGroupId, setActiveGroupIdState] = useState("");
   const [debtFilter, setDebtFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const pendingReadIdsRef = useRef<Set<string>>(new Set());
+  const notificationsRef = useRef<AppNotification[]>(EMPTY_STATE.notifications);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncInFlightRef = useRef(false);
+  const syncQueuedRef = useRef(false);
+  const hasConnectedRealtimeRef = useRef(false);
+
+  useEffect(() => {
+    notificationsRef.current = state.notifications;
+  }, [state.notifications]);
+
   const applySnapshot = useCallback((snapshot: AppSnapshot) => {
+    const pendingRead = pendingReadIdsRef.current;
+    const notifications = (snapshot.notifications ?? []).map((item) =>
+      pendingRead.has(item.id) ? { ...item, isRead: true } : item,
+    );
+
     setState({
       currentUserId: snapshot.currentUserId,
       members: snapshot.members,
       groups: snapshot.groups,
       bills: snapshot.bills,
       ledger: snapshot.ledger,
+      notifications,
       profile: snapshot.profile,
       paymentProfile: snapshot.paymentProfile,
+    });
+    setRealtimeConfig((current) => {
+      const next = snapshot.realtime ?? null;
+      if (
+        current?.url === next?.url &&
+        current?.key === next?.key &&
+        current?.topic === next?.topic
+      ) {
+        return current;
+      }
+      return next;
     });
     setActiveGroupIdState((current) => {
       if (current && snapshot.groups.some((group) => group.id === current)) {
@@ -153,28 +232,66 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setError(null);
   }, []);
 
-  const reload = useCallback(async () => {
-    try {
-      const response = await fetch("/api/state", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(STATE_TIMEOUT_MS),
-      });
+  const fetchState = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      try {
+        const response = await fetch("/api/state", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(STATE_TIMEOUT_MS),
+        });
 
-      if (response.status === 401) {
-        if (window.location.pathname !== "/") router.replace("/");
-        return;
+        if (response.status === 401) {
+          if (window.location.pathname !== "/") router.replace("/");
+          return;
+        }
+
+        if (!response.ok) throw new Error("state_unavailable");
+
+        const snapshot = (await response.json()) as AppSnapshot;
+        applySnapshot(snapshot);
+      } catch {
+        if (!silent) {
+          setError("state_unavailable");
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
+    },
+    [applySnapshot, router],
+  );
 
-      if (!response.ok) throw new Error("state_unavailable");
+  const reload = useCallback(async () => {
+    await fetchState({ silent: false });
+  }, [fetchState]);
 
-      const snapshot = (await response.json()) as AppSnapshot;
-      applySnapshot(snapshot);
-    } catch {
-      setError("state_unavailable");
-    } finally {
-      setLoading(false);
-    }
-  }, [applySnapshot, router]);
+  const scheduleSync = useCallback(
+    (delayMs = REALTIME_SYNC_DEBOUNCE_MS) => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+      }
+      syncTimerRef.current = setTimeout(async () => {
+        syncTimerRef.current = null;
+        if (syncInFlightRef.current) {
+          syncQueuedRef.current = true;
+          return;
+        }
+        syncInFlightRef.current = true;
+        try {
+          await fetchState({ silent: true });
+        } finally {
+          syncInFlightRef.current = false;
+          if (syncQueuedRef.current) {
+            syncQueuedRef.current = false;
+            scheduleSync(120);
+          }
+        }
+      }, delayMs);
+    },
+    [fetchState],
+  );
 
   useEffect(() => {
     let active = true;
@@ -206,6 +323,94 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [applySnapshot, router]);
 
+  // Subscribe to per-user Supabase Realtime broadcast channel for instant
+  // notification inserts/updates and app-wide live data sync.
+  useEffect(() => {
+    if (!realtimeConfig?.url || !realtimeConfig?.key || !realtimeConfig?.topic) {
+      return;
+    }
+
+    const supabase = getRealtimeClient(realtimeConfig.url, realtimeConfig.key);
+    hasConnectedRealtimeRef.current = false;
+
+    const channel = supabase
+      .channel(realtimeConfig.topic, {
+        config: {
+          broadcast: { self: false },
+          private: false,
+        },
+      })
+      .on("broadcast", { event: "notification_insert" }, (msg) => {
+        const raw = (
+          msg.payload as { notification?: RealtimeNotificationPayload } | null
+        )?.notification;
+        if (raw) {
+          const mapped = mapRealtimeNotification(raw);
+          if (mapped) {
+            setState((prev) => {
+              if (prev.notifications.some((n) => n.id === mapped.id)) {
+                return prev;
+              }
+              return {
+                ...prev,
+                notifications: [mapped, ...prev.notifications].slice(0, 50),
+              };
+            });
+          }
+        }
+        scheduleSync();
+      })
+      .on("broadcast", { event: "notification_update" }, (msg) => {
+        const payload = msg.payload as {
+          notification_id?: string;
+          is_read?: boolean;
+        } | null;
+        const notifId = payload?.notification_id;
+        if (notifId && typeof payload?.is_read === "boolean") {
+          const nextRead = payload.is_read;
+          setState((prev) => ({
+            ...prev,
+            notifications: prev.notifications.map((n) =>
+              n.id === notifId ? { ...n, isRead: nextRead } : n,
+            ),
+          }));
+        }
+      })
+      .on("broadcast", { event: "state_sync" }, () => {
+        scheduleSync();
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          if (hasConnectedRealtimeRef.current) {
+            scheduleSync(100);
+          }
+          hasConnectedRealtimeRef.current = true;
+        }
+      });
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        scheduleSync(120);
+      }
+    };
+    const handleOnline = () => {
+      scheduleSync(120);
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("online", handleOnline);
+
+    return () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("online", handleOnline);
+      void supabase.removeChannel(channel);
+    };
+  }, [realtimeConfig?.url, realtimeConfig?.key, realtimeConfig?.topic, scheduleSync]);
+
   const currentUser = useMemo<Member>(() => {
     const found = state.members.find(
       (member) => member.id === state.currentUserId,
@@ -223,6 +428,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       payment: state.paymentProfile,
     };
   }, [state]);
+
+  const unreadCount = useMemo(
+    () => state.notifications.reduce((count, n) => count + (n.isRead ? 0 : 1), 0),
+    [state.notifications],
+  );
 
   const memberById = useCallback(
     (id: string) => state.members.find((member) => member.id === id),
@@ -334,6 +544,53 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [reload],
   );
 
+  const markAsRead = useCallback(
+    async (notificationId: string) => {
+      const target = notificationsRef.current.find((n) => n.id === notificationId);
+      if (!target || target.isRead) return;
+
+      pendingReadIdsRef.current.add(notificationId);
+      setState((prev) => ({
+        ...prev,
+        notifications: prev.notifications.map((n) =>
+          n.id === notificationId ? { ...n, isRead: true } : n,
+        ),
+      }));
+
+      try {
+        await requestJson("/api/notifications", { id: notificationId }, "PATCH");
+      } catch {
+        scheduleSync(150);
+      } finally {
+        pendingReadIdsRef.current.delete(notificationId);
+      }
+    },
+    [scheduleSync],
+  );
+
+  const markAllAsRead = useCallback(async () => {
+    const unreadIds = notificationsRef.current
+      .filter((n) => !n.isRead)
+      .map((n) => n.id);
+    if (unreadIds.length === 0) return;
+
+    unreadIds.forEach((id) => pendingReadIdsRef.current.add(id));
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) =>
+        n.isRead ? n : { ...n, isRead: true },
+      ),
+    }));
+
+    try {
+      await requestJson("/api/notifications", { all: true }, "PATCH");
+    } catch {
+      scheduleSync(150);
+    } finally {
+      unreadIds.forEach((id) => pendingReadIdsRef.current.delete(id));
+    }
+  }, [scheduleSync]);
+
   const value = useMemo<AppContextValue>(
     () => ({
       ...state,
@@ -342,6 +599,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       currentUser,
       activeGroupId,
       debtFilter,
+      unreadCount,
       memberById,
       groupById,
       billById,
@@ -354,6 +612,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settleUp,
       updatePaymentProfile,
       updateProfile,
+      markAsRead,
+      markAllAsRead,
       reload,
     }),
     [
@@ -363,6 +623,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       currentUser,
       activeGroupId,
       debtFilter,
+      unreadCount,
       memberById,
       groupById,
       billById,
@@ -374,6 +635,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settleUp,
       updatePaymentProfile,
       updateProfile,
+      markAsRead,
+      markAllAsRead,
       reload,
     ],
   );

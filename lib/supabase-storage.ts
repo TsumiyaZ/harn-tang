@@ -5,7 +5,7 @@ export const PAYMENT_QR_MAX_BYTES = 5 * 1024 * 1024;
 
 export const MEDIA_BUCKET = "media";
 export const MEDIA_MAX_BYTES = 5 * 1024 * 1024;
-export type MediaFolder = "groups" | "bills";
+export type MediaFolder = "groups" | "bills" | "slips";
 
 export const PAYMENT_QR_MIME_TYPES = [
   "image/png",

@@ -28,7 +28,32 @@ export async function POST(request: NextRequest) {
       slip: body.slip ?? null,
     });
     return Response.json({ settled });
-  } catch {
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code === "duplicate_slip") {
+      return Response.json(
+        { error: "duplicate_slip", message: "สลิปนี้ถูกใช้งานไปแล้ว" },
+        { status: 409 },
+      );
+    }
+    if (code === "invalid_slip_verification") {
+      return Response.json(
+        {
+          error: "invalid_slip_verification",
+          message: "ข้อมูลตรวจสอบสลิปหมดอายุหรือไม่ถูกต้อง กรุณาอัปโหลดสลิปใหม่",
+        },
+        { status: 400 },
+      );
+    }
+    if (code === "slip_amount_mismatch") {
+      return Response.json(
+        {
+          error: "slip_amount_mismatch",
+          message: "ยอดเงินที่ระบุไม่ตรงกับยอดบนสลิปที่ตรวจสอบแล้ว",
+        },
+        { status: 400 },
+      );
+    }
     return Response.json({ error: "settlement_failed" }, { status: 502 });
   }
 }

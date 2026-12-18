@@ -51,6 +51,7 @@ export function relativeDate(iso: string) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} ชั่วโมงที่แล้ว`;
   const days = Math.floor(hours / 24);
+  if (days === 1) return "เมื่อวาน";
   if (days < 7) return `${days} วันที่แล้ว`;
   return formatShortDate(iso);
 }

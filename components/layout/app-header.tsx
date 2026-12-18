@@ -7,13 +7,15 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Brand } from "./brand";
+import { NavMenu } from "./nav-menu";
+import { NotificationBell } from "./notification-bell";
 
 interface AppHeaderProps {
   variant?: "brand" | "back";
   title?: string;
   subtitle?: string;
   backHref?: string;
-  active?: "groups" | "debts" | "profile";
+  active?: "groups" | "history" | "debts" | "profile";
   showDesktopNav?: boolean;
   showNotifications?: boolean;
   actions?: ReactNode;
@@ -25,26 +27,29 @@ export function AppHeader({
   title,
   subtitle,
   backHref,
+  showNotifications = true,
   actions,
   className,
 }: AppHeaderProps) {
   const router = useRouter();
 
-  // On desktop (`md:`), top-level pages (`variant="brand"`) use the left sidebar
-  // instead of a duplicate top header bar.
   if (variant === "brand") {
     return (
       <header
         className={cn(
-          "sticky top-0 z-40 w-full border-b border-border-subtle/80 bg-surface/90 backdrop-blur-md md:hidden",
+          "sticky top-0 z-40 w-full border-b border-border-subtle/80 bg-surface/90 backdrop-blur-md",
           className,
         )}
       >
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-2 px-4">
-          <Brand size="md" />
-          <div className="flex shrink-0 items-center gap-1">
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-2 px-4 md:justify-end md:px-8">
+          <div className="md:hidden">
+            <Brand size="md" />
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
             {actions}
+            {showNotifications && <NotificationBell />}
             <ThemeToggle />
+            <NavMenu className="md:hidden" />
           </div>
         </div>
       </header>
@@ -88,9 +93,11 @@ export function AppHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
           {actions}
-          <ThemeToggle className="md:hidden" />
+          {showNotifications && <NotificationBell />}
+          <ThemeToggle />
+          <NavMenu className="md:hidden" />
         </div>
       </div>
     </header>

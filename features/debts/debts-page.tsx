@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ShieldCheck, Sparkles } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
@@ -74,8 +75,17 @@ export function DebtsPage() {
         "success",
       );
       setSelectedId(null);
-    } catch {
-      toast("บันทึกการชำระหนี้ไม่สำเร็จ กรุณาลองใหม่", "error");
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      if (code === "duplicate_slip") {
+        toast("สลิปนี้ถูกใช้งานไปแล้ว กรุณาใช้สลิปใหม่", "error");
+      } else if (code === "slip_amount_mismatch") {
+        toast("ยอดเงินไม่ตรงกับยอดบนสลิปที่ตรวจสอบแล้ว", "error");
+      } else if (code === "invalid_slip_verification") {
+        toast("ผลตรวจสลิปหมดอายุ กรุณาอัปโหลดสลิปใหม่อีกครั้ง", "error");
+      } else {
+        toast("บันทึกการชำระหนี้ไม่สำเร็จ กรุณาลองใหม่", "error");
+      }
     }
   }
 
@@ -314,12 +324,22 @@ export function DebtsPage() {
                               ? `คุณโอนให้ ${other?.name ?? "เพื่อน"}`
                               : `ได้รับเงินจาก ${other?.name ?? "เพื่อน"}`}
                           </p>
-                          {entry.hasSlip && (
+                          {entry.verificationMethod === "checkslips" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-owed-to-you/12 px-2 py-0.5 text-[11px] font-medium text-owed-to-you">
+                              <ShieldCheck className="h-3 w-3" strokeWidth={2} />
+                              ยืนยันสลิปแล้ว
+                            </span>
+                          ) : entry.verificationMethod === "vision_ai" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-medium text-primary">
+                              <Sparkles className="h-3 w-3" strokeWidth={2} />
+                              ตรวจสลิป AI
+                            </span>
+                          ) : entry.hasSlip ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-owed-to-you/12 px-2 py-0.5 text-[11px] font-medium text-owed-to-you">
                               <Icon name="receipt_long" size={12} />
                               มีสลิป
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <p className="mt-0.5 text-label-sm text-text-muted">
                           {relativeDate(entry.createdAt)} ·{" "}

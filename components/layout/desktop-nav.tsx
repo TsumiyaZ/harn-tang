@@ -8,14 +8,14 @@ import { useApp } from "@/components/providers/app-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Brand } from "./brand";
 import { debtSummary, pairBalances } from "@/lib/finance";
 
-type NavKey = "groups" | "debts" | "profile";
+type NavKey = "groups" | "history" | "debts" | "profile";
 
 const navItems: { key: NavKey; href: string; label: string; icon: string }[] = [
   { key: "groups", href: "/groups", label: "กลุ่มของฉัน", icon: "group" },
+  { key: "history", href: "/history", label: "ประวัติค่าใช้จ่าย", icon: "history" },
   {
     key: "debts",
     href: "/debts",
@@ -62,6 +62,7 @@ export function DesktopSidebar() {
         pathname.startsWith("/bills/")
       );
     }
+    if (key === "history") return pathname.startsWith("/history");
     if (key === "debts") return pathname.startsWith("/debts");
     return pathname.startsWith("/profile");
   };
@@ -170,11 +171,7 @@ export function DesktopSidebar() {
         )}
       </nav>
 
-      <div className="mt-auto space-y-2 border-t border-border-subtle p-3">
-        <ThemeToggle
-          withLabel
-          className="h-9 w-full justify-start px-3 text-on-surface-variant"
-        />
+      <div className="mt-auto border-t border-border-subtle p-3">
         <Link
           href="/profile"
           className={cn(

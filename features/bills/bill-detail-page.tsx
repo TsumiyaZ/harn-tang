@@ -149,23 +149,27 @@ function BillDetail({ bill }: { bill: Bill }) {
           {/* Left: Receipt Card */}
           <section className="overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest lg:col-span-7">
             {bill.imageUrl && (
-              <button
-                type="button"
-                onClick={() => setPhotoOpen(true)}
-                aria-label="ดูรูปเหตุการณ์ขนาดเต็ม"
-                className="press ring-focus group relative block w-full overflow-hidden border-b border-border-subtle bg-surface-container-low"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={bill.imageUrl}
-                  alt={`รูปเหตุการณ์ ${bill.title}`}
-                  className="max-h-80 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] sm:max-h-96"
-                />
-                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-slate-950/65 px-3 py-1 text-label-sm font-medium text-white backdrop-blur-sm">
-                  <Icon name="zoom_in" size={15} />
-                  ดูรูปเต็ม
-                </span>
-              </button>
+              <div className="flex justify-center border-b border-border-subtle bg-surface-container-low/55 px-4 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen(true)}
+                  aria-label="ขยายรูปเหตุการณ์"
+                  className="press ring-focus group relative inline-flex max-w-full items-center justify-center overflow-hidden rounded-xl"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={bill.imageUrl}
+                    alt={`รูปเหตุการณ์ ${bill.title}`}
+                    className="max-h-52 w-auto max-w-full rounded-xl object-contain transition-opacity duration-200 group-hover:opacity-95 sm:max-h-60"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/60 text-white opacity-85 backdrop-blur-sm transition-opacity group-hover:opacity-100"
+                  >
+                    <Icon name="zoom_in" size={16} />
+                  </span>
+                </button>
+              </div>
             )}
 
             <div className="border-b border-border-subtle p-5">

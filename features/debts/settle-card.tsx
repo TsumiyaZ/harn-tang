@@ -1,7 +1,16 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import type { Member, PaymentProfile } from "@/lib/types";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  Loader2,
+  ScanLine,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from "lucide-react";
+import type { Member, PaymentProfile, VerificationMethod } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { MoneyInput } from "@/components/ui/form";
 import { Icon } from "@/components/ui/icon";
@@ -10,12 +19,39 @@ import {
   downloadPromptPayQrPng,
 } from "@/components/ui/promptpay-qr";
 import { useToast } from "@/components/ui/toast";
+import { compressImageFile } from "@/lib/image-upload";
 import { buildPromptPayPayload, formatPromptPayId } from "@/lib/promptpay";
 import { cn, thb } from "@/lib/utils";
 import type { SettlementSlip } from "@/lib/app-data";
 
 type ChannelTab = "qr" | "account";
 type QrMode = "dynamic" | "uploaded";
+
+interface VerifySlipApiResponse {
+  ok: boolean;
+  status: "verified" | "mismatch" | "duplicate" | "rejected";
+  code: string;
+  message: string;
+  verificationMethod: VerificationMethod | null;
+  usedFallback: boolean;
+  slipUrl: string | null;
+  verificationToken: string | null;
+  extracted: {
+    amount: number | null;
+    transRef: string | null;
+    senderName: string | null;
+    receiverName: string | null;
+    receiverAccount: string | null;
+    transactionDate: string | null;
+  };
+  checks: {
+    expectedAmount: number;
+    amountMatched: boolean;
+    receiverStatus: "matched" | "mismatch" | "skipped";
+  };
+}
+
+const SLIP_CLIENT_MAX_BYTES = 5 * 1024 * 1024;
 
 export function SettleCard({
   other,
@@ -39,10 +75,21 @@ export function SettleCard({
   const due = Math.abs(balance);
   const [amount, setAmount] = useState(String(due));
   const [slip, setSlip] = useState<SettlementSlip | null>(null);
+  const [slipPreviewUrl, setSlipPreviewUrl] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verification, setVerification] =
+    useState<VerifySlipApiResponse | null>(null);
   const [tab, setTab] = useState<ChannelTab>("qr");
   const [qrMode, setQrMode] = useState<QrMode>("dynamic");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Clean up local object URL when replaced or unmounted.
+  useEffect(() => {
+    return () => {
+      if (slipPreviewUrl) URL.revokeObjectURL(slipPreviewUrl);
+    };
+  }, [slipPreviewUrl]);
 
   const recipient = paying ? other.payment : paymentProfile;
   const promptPayId = recipient?.promptPay?.trim() ?? "";
@@ -85,6 +132,59 @@ export function SettleCard({
   const copyablePromptPay = hasDynamicQr
     ? promptPayId.replace(/\D/g, "")
     : promptPayId;
+
+  // Live amount comparison so editing the amount input (or tapping "ปรับยอดตามสลิป")
+  // immediately reflects without re-spending CheckSlips quota.
+  const slipAmount = verification?.extracted.amount ?? null;
+  const liveAmountMatched =
+    verification && slipAmount !== null && isAmountValid
+      ? Math.abs(slipAmount - qrAmount) <= 0.015
+      : Boolean(verification?.checks.amountMatched);
+
+  const liveSlipState:
+    | "none"
+    | "verifying"
+    | "verified"
+    | "warning"
+    | "blocked" = useMemo(() => {
+    if (verifying) return "verifying";
+    if (!verification) return "none";
+    if (
+      verification.status === "duplicate" ||
+      verification.status === "rejected"
+    ) {
+      return "blocked";
+    }
+    if (!liveAmountMatched || slipAmount === null) {
+      return "blocked";
+    }
+    if (verification.checks.receiverStatus === "mismatch") {
+      return "warning";
+    }
+    return "verified";
+  }, [verifying, verification, liveAmountMatched, slipAmount]);
+
+  const canAutoAdjustAmount =
+    Boolean(verification) &&
+    verification?.status !== "duplicate" &&
+    verification?.status !== "rejected" &&
+    slipAmount !== null &&
+    !liveAmountMatched &&
+    slipAmount > 0.004 &&
+    slipAmount <= due + 0.004;
+
+  const canSubmit =
+    !saving && !verifying && liveSlipState !== "blocked" && isAmountValid;
+
+  function clearSlip() {
+    setSlip(null);
+    setVerification(null);
+    setSlipPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    if (inputRef.current) inputRef.current.value = "";
+  }
 
   async function copyValue(key: string, value: string) {
     if (!value) return;
@@ -150,27 +250,100 @@ export function SettleCard({
     }
   }
 
-  function onSlipChange(file: File | undefined) {
+  async function onSlipChange(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast("แนบไฟล์รูปภาพเท่านั้น", "error");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase())) {
+      toast("รองรับเฉพาะไฟล์ JPG, PNG หรือ WEBP", "error");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
-    if (file.size > 1_400_000) {
-      toast("ไฟล์ใหญ่เกินไป กรุณาใช้รูปที่เล็กลง (ไม่เกิน 1.4 MB)", "error");
+
+    // Preserve original pixel sharpness for Mini-QR decoding unless over 4.5 MB.
+    const prepared =
+      file.size > 4_500_000
+        ? await compressImageFile(file, {
+            maxDimension: 1800,
+            quality: 0.92,
+            thresholdBytes: 4_200_000,
+          })
+        : file;
+
+    if (prepared.size > SLIP_CLIENT_MAX_BYTES) {
+      toast("ไฟล์ใหญ่เกินไป กรุณาใช้รูปไม่เกิน 5 MB", "error");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSlip({ name: file.name, dataUrl: String(reader.result) });
-      toast("แนบสลิปเรียบร้อยแล้ว");
-    };
-    reader.onerror = () => toast("อ่านไฟล์สลิปไม่สำเร็จ", "error");
-    reader.readAsDataURL(file);
+
+    const preview = URL.createObjectURL(prepared);
+    setSlipPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return preview;
+    });
+    setVerification(null);
+    setSlip(null);
+    setVerifying(true);
+
+    try {
+      const form = new FormData();
+      form.append("file", prepared);
+      form.append("otherId", other.id);
+      form.append("expectedAmount", qrAmount.toFixed(2));
+
+      const response = await fetch("/api/settlements/verify-slip", {
+        method: "POST",
+        body: form,
+        cache: "no-store",
+      });
+
+      const data = (await response.json().catch(() => null)) as
+        | VerifySlipApiResponse
+        | { error?: string; message?: string }
+        | null;
+
+      if (!response.ok || !data || !("status" in data)) {
+        const msg =
+          (data && "message" in data && data.message) ||
+          "ตรวจสอบสลิปไม่สำเร็จ กรุณาลองใหม่";
+        toast(msg, "error");
+        clearSlip();
+        return;
+      }
+
+      setVerification(data);
+
+      if (data.status === "duplicate") {
+        toast("สลิปนี้ถูกใช้งานไปแล้ว", "error");
+        return;
+      }
+
+      if (data.status === "rejected") {
+        toast(data.message, "error");
+        return;
+      }
+
+      if (data.verificationToken) {
+        setSlip({
+          name: file.name,
+          url: data.slipUrl ?? undefined,
+          verificationToken: data.verificationToken,
+        });
+      }
+
+      if (data.status === "verified") {
+        toast(data.message, "success");
+      } else {
+        toast(data.message, "info");
+      }
+    } catch {
+      toast("เชื่อมต่อระบบตรวจสลิปไม่สำเร็จ กรุณาลองใหม่", "error");
+      clearSlip();
+    } finally {
+      setVerifying(false);
+    }
   }
 
   async function confirm() {
-    if (saving) return;
+    if (saving || verifying) return;
     const value = Number(amount);
     if (!(value > 0)) {
       toast("ใส่จำนวนเงินก่อนยืนยัน", "error");
@@ -180,6 +353,16 @@ export function SettleCard({
       toast(`ยอดนี้มากกว่าหนี้ที่ค้างอยู่ (${thb(due)})`, "error");
       return;
     }
+    if (liveSlipState === "blocked") {
+      toast(
+        verification?.status === "duplicate"
+          ? "สลิปนี้ถูกใช้งานไปแล้ว กรุณาใช้สลิปใหม่"
+          : "กรุณาตรวจสอบสลิปหรือปรับยอดเงินให้ตรงก่อนยืนยัน",
+        "error",
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       await onSettle(value, slip);
@@ -198,7 +381,7 @@ export function SettleCard({
     >
       {embedded ? (
         <div className="flex flex-col items-center gap-0.5 text-center">
-          <p className="money text-display-lg-mobile font-bold text-text-primary sm:text-display-lg">
+          <p className="money tabular-nums text-display-lg-mobile font-bold text-text-primary sm:text-display-lg">
             {thb(due, { decimals: due % 1 !== 0 })}
           </p>
           <p className="text-label-sm text-text-muted">
@@ -215,7 +398,7 @@ export function SettleCard({
           <h2 className="mt-1 text-headline-sm text-text-primary">
             {paying ? `โอนจ่ายให้ ${other.name}` : `รับเงินจาก ${other.name}`}
           </h2>
-          <p className="money text-display-lg font-bold text-text-primary">
+          <p className="money tabular-nums text-display-lg font-bold text-text-primary">
             {thb(due, { decimals: due % 1 !== 0 })}
           </p>
           <p className="text-label-md text-text-muted">
@@ -309,7 +492,7 @@ export function SettleCard({
 
                     <div className="mt-2 w-full border-t border-slate-100 pt-2.5 text-center">
                       <div className="flex items-center justify-center gap-1.5">
-                        <p className="money text-headline-sm font-bold text-[#1d4ed8]">
+                        <p className="money tabular-nums text-headline-sm font-bold text-[#1d4ed8]">
                           {thb(qrAmount, { decimals: true })}
                         </p>
                         {isPartialAmount ? (
@@ -321,7 +504,7 @@ export function SettleCard({
                       <p className="mt-0.5 truncate text-label-md font-semibold text-slate-900">
                         {accountName}
                       </p>
-                      <p className="money text-label-sm text-slate-500">
+                      <p className="money tabular-nums text-label-sm text-slate-500">
                         พร้อมเพย์ {formattedPromptPay}
                       </p>
                     </div>
@@ -361,7 +544,7 @@ export function SettleCard({
                 <span className="text-label-md font-medium text-on-surface-variant">
                   ยอดที่ต้องโอน
                 </span>
-                <span className="money text-title-md font-bold text-primary">
+                <span className="money tabular-nums text-title-md font-bold text-primary">
                   {thb(qrAmount, { decimals: qrAmount % 1 !== 0 })}
                 </span>
               </div>
@@ -456,43 +639,217 @@ export function SettleCard({
         <MoneyInput id="settle-amount" value={amount} onChange={setAmount} />
       </div>
 
+      {/* Hybrid Slip Upload & Verification */}
       <div>
         <input
           ref={inputRef}
           id="slip-upload"
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           className="sr-only"
-          onChange={(event) => onSlipChange(event.target.files?.[0])}
+          onChange={(event) => void onSlipChange(event.target.files?.[0])}
         />
-        <label
-          htmlFor="slip-upload"
-          className={cn(
-            "flex min-h-20 cursor-pointer items-center gap-3.5 rounded-xl border border-dashed px-4 py-3.5 transition-colors",
-            slip
-              ? "border-owed-to-you/40 bg-owed-to-you/8"
-              : "border-border-subtle bg-surface-container-low/40 hover:border-primary/40 hover:bg-primary-fixed/25",
-          )}
-        >
-          <span
+
+        {liveSlipState === "none" ? (
+          <label
+            htmlFor="slip-upload"
+            className="flex min-h-20 cursor-pointer items-center gap-3.5 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-4 py-3.5 transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container-lowest text-primary shadow-soft">
+              <ScanLine className="h-5 w-5" strokeWidth={1.75} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-label-lg font-semibold text-text-primary">
+                แนบสลิปโอนเงิน (ตรวจอัตโนมัติ)
+              </p>
+              <p className="truncate text-label-sm text-text-muted">
+                ตรวจสลิปซ้ำ ยอดโอน และบัญชีผู้รับอัตโนมัติ · JPG, PNG, WEBP
+              </p>
+            </div>
+          </label>
+        ) : liveSlipState === "verifying" ? (
+          <div className="flex items-center gap-3.5 rounded-xl border border-primary/25 bg-primary-fixed/40 px-4 py-3.5">
+            {slipPreviewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={slipPreviewUrl}
+                alt="กำลังตรวจสลิป"
+                className="h-12 w-10 shrink-0 rounded-lg border border-border-subtle/70 object-cover"
+              />
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-label-lg font-semibold text-primary">
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                <span>กำลังตรวจสอบสลิป...</span>
+              </div>
+              <p className="mt-0.5 text-label-sm text-text-muted">
+                กำลังสแกน QR กันสลิปซ้ำและตรวจสอบยอดเงิน
+              </p>
+            </div>
+          </div>
+        ) : verification ? (
+          <div
             className={cn(
-              "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
-              slip
-                ? "bg-owed-to-you/15 text-owed-to-you"
-                : "bg-surface-container-lowest text-primary",
+              "space-y-3 rounded-xl border p-3.5 transition-colors",
+              liveSlipState === "verified" &&
+                "border-emerald-500/30 bg-emerald-50/60 dark:border-emerald-500/25 dark:bg-emerald-500/[0.08]",
+              liveSlipState === "warning" &&
+                "border-amber-500/35 bg-amber-50/70 dark:border-amber-400/25 dark:bg-amber-500/[0.08]",
+              liveSlipState === "blocked" &&
+                "border-rose-500/35 bg-rose-50/70 dark:border-rose-500/25 dark:bg-rose-500/[0.08]",
             )}
           >
-            <Icon name={slip ? "task_alt" : "cloud_upload"} size={20} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-label-lg font-semibold text-text-primary">
-              {slip ? "แนบสลิปเรียบร้อยแล้ว" : "แนบสลิปโอนเงิน (ไม่บังคับ)"}
-            </p>
-            <p className="truncate text-label-sm text-text-muted">
-              {slip?.name ?? "รองรับไฟล์ JPG, PNG, WEBP"}
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                {liveSlipState === "verified" ? (
+                  <ShieldCheck
+                    className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                    strokeWidth={2}
+                  />
+                ) : liveSlipState === "warning" ? (
+                  <AlertTriangle
+                    className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
+                    strokeWidth={2}
+                  />
+                ) : (
+                  <ShieldAlert
+                    className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400"
+                    strokeWidth={2}
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p
+                      className={cn(
+                        "text-label-lg font-semibold",
+                        liveSlipState === "verified" &&
+                          "text-emerald-800 dark:text-emerald-300",
+                        liveSlipState === "warning" &&
+                          "text-amber-900 dark:text-amber-200",
+                        liveSlipState === "blocked" &&
+                          "text-rose-800 dark:text-rose-300",
+                      )}
+                    >
+                      {liveSlipState === "verified"
+                        ? "ตรวจสอบสลิปผ่านแล้ว"
+                        : liveSlipState === "warning"
+                          ? "กรุณาตรวจสอบผู้รับบนสลิป"
+                          : verification.status === "duplicate"
+                            ? "สลิปนี้ถูกใช้งานไปแล้ว"
+                            : !liveAmountMatched && slipAmount !== null
+                              ? "ยอดบนสลิปไม่ตรงกับยอดที่ระบุ"
+                              : "สลิปไม่ผ่านการตรวจสอบ"}
+                    </p>
+                    {verification.verificationMethod && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-surface-container-lowest/90 px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant ring-1 ring-border-subtle/80">
+                        {verification.verificationMethod === "checkslips" ? (
+                          <>
+                            <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                            CheckSlips
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="h-3 w-3 text-primary" />
+                            AI ตรวจสลิป
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={clearSlip}
+                aria-label="ลบสลิป"
+                className="press ring-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-container-lowest/80 hover:text-text-primary"
+              >
+                <X className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+
+            <div className="flex items-start gap-3">
+              {slipPreviewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={slipPreviewUrl}
+                  alt="สลิปที่แนบ"
+                  className="h-14 w-12 shrink-0 rounded-lg border border-border-subtle/70 object-cover"
+                />
+              ) : null}
+
+              <div className="min-w-0 flex-1 space-y-0.5 text-label-sm">
+                {slipAmount !== null ? (
+                  <p className="text-on-surface-variant">
+                    ยอดโอน:{" "}
+                    <span className="money tabular-nums font-semibold text-text-primary">
+                      {thb(slipAmount, { decimals: slipAmount % 1 !== 0 })}
+                    </span>
+                  </p>
+                ) : null}
+
+                {(verification.extracted.receiverName ||
+                  verification.extracted.receiverAccount) && (
+                  <p className="truncate text-on-surface-variant">
+                    ผู้รับ:{" "}
+                    <span className="font-medium text-text-primary">
+                      {[
+                        verification.extracted.receiverName,
+                        verification.extracted.receiverAccount,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </p>
+                )}
+
+                {verification.extracted.transactionDate ? (
+                  <p className="truncate text-text-muted">
+                    เวลา: {verification.extracted.transactionDate}
+                  </p>
+                ) : null}
+
+                {liveSlipState !== "verified" && (
+                  <p
+                    className={cn(
+                      "pt-0.5 leading-snug",
+                      liveSlipState === "warning"
+                        ? "text-amber-800 dark:text-amber-200/90"
+                        : "text-rose-700 dark:text-rose-300",
+                    )}
+                  >
+                    {!liveAmountMatched &&
+                    slipAmount !== null &&
+                    verification.status !== "duplicate" &&
+                    verification.status !== "rejected"
+                      ? `ยอดบนสลิป (${thb(slipAmount, { decimals: slipAmount % 1 !== 0 })}) ไม่ตรงกับยอดที่จะ${paying ? "จ่าย" : "รับ"} (${thb(qrAmount, { decimals: qrAmount % 1 !== 0 })})`
+                      : verification.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {canAutoAdjustAmount && slipAmount !== null && (
+                <button
+                  type="button"
+                  onClick={() => setAmount(String(slipAmount))}
+                  className="press ring-focus inline-flex h-9 items-center rounded-lg bg-[#2563eb] px-3 text-label-sm font-semibold text-white transition-colors hover:bg-[#1d4ed8]"
+                >
+                  ใช้ยอด {thb(slipAmount, { decimals: slipAmount % 1 !== 0 })} ตามสลิป
+                </button>
+              )}
+
+              <label
+                htmlFor="slip-upload"
+                className="press ring-focus inline-flex h-9 cursor-pointer items-center rounded-lg border border-border-subtle bg-surface-container-lowest px-3 text-label-sm font-medium text-on-surface-variant transition-colors hover:text-text-primary"
+              >
+                เปลี่ยนรูปสลิป
+              </label>
+            </div>
           </div>
-        </label>
+        ) : null}
       </div>
 
       <Button
@@ -500,6 +857,7 @@ export function SettleCard({
         fullWidth
         onClick={confirm}
         loading={saving}
+        disabled={!canSubmit}
         icon={
           <Icon
             name={paying ? "check_circle" : "done_all"}
@@ -568,7 +926,7 @@ function InfoRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-label-sm text-text-muted">{label}</p>
-        <p className="money truncate text-label-lg font-semibold text-text-primary">
+        <p className="money tabular-nums truncate text-label-lg font-semibold text-text-primary">
           {value}
         </p>
       </div>

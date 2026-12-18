@@ -1,18 +1,13 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import { Icon } from "@/components/ui/icon";
 import { PageSkeleton } from "./page-skeleton";
 import type { ReactNode } from "react";
-import { BottomNav } from "./bottom-nav";
 import { DesktopSidebar } from "./desktop-nav";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
   const { loading, error } = useApp();
-  const hideMobileNav =
-    pathname.includes("/add-bill") || pathname.startsWith("/bills/");
 
   if (loading) {
     return <PageSkeleton label="กำลังโหลดข้อมูลของคุณ..." />;
@@ -47,16 +42,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh bg-surface text-text-primary">
       <DesktopSidebar />
-      <div
-        className={
-          hideMobileNav
-            ? "flex min-w-0 flex-1 flex-col"
-            : "flex min-w-0 flex-1 flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-8"
-        }
-      >
+      <div className="flex min-w-0 flex-1 flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pb-8">
         {children}
       </div>
-      {!hideMobileNav && <BottomNav />}
     </div>
   );
 }

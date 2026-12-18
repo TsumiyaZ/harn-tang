@@ -1,6 +1,7 @@
 import type { SessionUser } from "@/lib/auth";
 import { buildSettlementEntries, calculateBill, pairBalances } from "@/lib/finance";
 import type {
+  AppNotification,
   AppSnapshot,
   Bill,
   BillItem,
@@ -9,12 +10,15 @@ import type {
   LedgerEntry,
   Member,
   NewBillInput,
+  NotificationType,
   PaymentProfile,
   Profile,
   SplitMode,
+  VerificationMethod,
 } from "@/lib/types";
 import { initialsOf, round2, toneForId } from "@/lib/utils";
 import { callRpc, getSupabaseConfig, syncProfile } from "@/lib/supabase";
+import { verifySlipVerificationToken } from "@/lib/slip-verifier";
 import {
   deletePaymentQr,
   mediaPathFromUrl,
@@ -78,6 +82,21 @@ interface LedgerRow {
   kind: "bill" | "settlement";
   bill_id: string | null;
   has_slip: boolean | null;
+  verification_method?: string | null;
+  created_at: string;
+}
+
+interface NotificationRow {
+  id: string;
+  user_id: string;
+  actor_id: string;
+  group_id: string;
+  expense_id: string | null;
+  type: NotificationType;
+  title: string;
+  message: string;
+  amount: number | string | null;
+  is_read: boolean;
   created_at: string;
 }
 
@@ -87,6 +106,8 @@ interface StateRows {
   groups: GroupRow[] | null;
   bills: BillRow[] | null;
   ledger: LedgerRow[] | null;
+  notifications: NotificationRow[] | null;
+  realtime_topic: string | null;
 }
 
 export interface PreviewMember {
@@ -200,6 +221,12 @@ function mapBill(row: BillRow): Bill {
 }
 
 function mapLedger(row: LedgerRow): LedgerEntry {
+  const method: VerificationMethod | undefined =
+    row.verification_method === "checkslips" ||
+    row.verification_method === "vision_ai"
+      ? row.verification_method
+      : undefined;
+
   return {
     id: row.id,
     groupId: row.group_id,
@@ -209,6 +236,31 @@ function mapLedger(row: LedgerRow): LedgerEntry {
     kind: row.kind,
     billId: row.bill_id ?? undefined,
     hasSlip: Boolean(row.has_slip),
+    verificationMethod: method,
+    createdAt: row.created_at,
+  };
+}
+
+function mapNotification(row: NotificationRow): AppNotification {
+  const parsedAmount =
+    row.amount === null || row.amount === undefined
+      ? undefined
+      : num(row.amount);
+
+  return {
+    id: row.id,
+    userId: row.user_id,
+    actorId: row.actor_id,
+    groupId: row.group_id,
+    expenseId: row.expense_id ?? undefined,
+    type: row.type === "settle_up" ? "settle_up" : "new_bill",
+    title: row.title,
+    message: row.message,
+    amount:
+      parsedAmount !== undefined && parsedAmount > 0.004
+        ? parsedAmount
+        : undefined,
+    isRead: Boolean(row.is_read),
     createdAt: row.created_at,
   };
 }
@@ -239,6 +291,8 @@ export async function loadAppState(user: SessionUser): Promise<AppSnapshot> {
     throw new Error("Profile is unavailable");
   }
 
+  const config = getSupabaseConfig();
+
   return {
     currentUserId: state.profile.id,
     profile: mapProfile(state.profile),
@@ -247,7 +301,42 @@ export async function loadAppState(user: SessionUser): Promise<AppSnapshot> {
     groups: (state.groups ?? []).map(mapGroup),
     bills: (state.bills ?? []).map(mapBill),
     ledger: (state.ledger ?? []).map(mapLedger),
+    notifications: (state.notifications ?? []).map(mapNotification),
+    realtime:
+      config && state.realtime_topic
+        ? { url: config.url, key: config.key, topic: state.realtime_topic }
+        : null,
   };
+}
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function markNotificationReadRecord(
+  user: SessionUser,
+  notificationId: string,
+): Promise<boolean> {
+  const id = notificationId.trim();
+  if (!UUID_RE.test(id)) return false;
+
+  const updated = await callRpc<boolean>("ht_mark_notification_read", {
+    p_token: token(),
+    p_id: user.sub,
+    p_notification_id: id,
+  });
+
+  return Boolean(updated);
+}
+
+export async function markAllNotificationsReadRecord(
+  user: SessionUser,
+): Promise<number> {
+  const count = await callRpc<number>("ht_mark_all_notifications_read", {
+    p_token: token(),
+    p_id: user.sub,
+  });
+
+  return num(count);
 }
 
 function sanitizeMediaImage(
@@ -421,7 +510,34 @@ export async function addBillRecord(
 
 export interface SettlementSlip {
   dataUrl?: string;
+  url?: string;
   name?: string;
+  verificationToken?: string;
+}
+
+export async function checkSlipDuplicate(input: {
+  qrHash?: string | null;
+  transRef?: string | null;
+}): Promise<{ isDuplicate: boolean; reason: "qr_hash" | "trans_ref" | null }> {
+  const qrHash = input.qrHash?.trim() || null;
+  const transRef = input.transRef?.trim() || null;
+  if (!qrHash && !transRef) {
+    return { isDuplicate: false, reason: null };
+  }
+
+  const row = await callRpc<{
+    is_duplicate?: boolean;
+    reason?: "qr_hash" | "trans_ref" | null;
+  }>("ht_check_slip_duplicate", {
+    p_token: token(),
+    p_qr_hash: qrHash,
+    p_trans_ref: transRef,
+  });
+
+  return {
+    isDuplicate: Boolean(row?.is_duplicate),
+    reason: row?.reason ?? null,
+  };
 }
 
 function sanitizeImageDataUrl(value?: string | null): string | null {
@@ -490,14 +606,71 @@ export async function recordSettlement(
 
   if (result.entries.length === 0) return 0;
 
-  const slipUrl = sanitizeSlip(input.slip);
+  const verifiedSlip = input.slip?.verificationToken
+    ? verifySlipVerificationToken(input.slip.verificationToken)
+    : null;
+
+  if (input.slip?.verificationToken && !verifiedSlip) {
+    throw new Error("invalid_slip_verification");
+  }
+
+  if (verifiedSlip) {
+    if (
+      verifiedSlip.userId !== user.sub ||
+      verifiedSlip.counterpartyId !== input.otherId
+    ) {
+      throw new Error("invalid_slip_verification");
+    }
+    if (
+      verifiedSlip.amount !== null &&
+      Math.abs(verifiedSlip.amount - amount) > 0.015
+    ) {
+      throw new Error("slip_amount_mismatch");
+    }
+  }
+
+  const slipUrl = verifiedSlip
+    ? sanitizeMediaImage(verifiedSlip.slipUrl, "slips")
+    : sanitizeMediaImage(input.slip?.url, "slips") ?? sanitizeSlip(input.slip);
   const entries = result.entries.map((entry) => ({ ...entry, slipUrl }));
 
-  await callRpc("ht_add_ledger_entries", {
-    p_token: token(),
-    p_id: user.sub,
-    p_entries: entries,
-  });
+  const slipVerificationPayload = verifiedSlip
+    ? {
+        counterpartyId: verifiedSlip.counterpartyId,
+        slipUrl,
+        qrHash: verifiedSlip.qrHash,
+        transRef: verifiedSlip.transRef,
+        amount: verifiedSlip.amount,
+        expectedAmount: amount,
+        senderName: verifiedSlip.senderName,
+        receiverName: verifiedSlip.receiverName,
+        receiverAccount: verifiedSlip.receiverAccount,
+        transactionDate: verifiedSlip.transactionDate,
+        verificationMethod: verifiedSlip.verificationMethod,
+        status:
+          verifiedSlip.amount !== null &&
+          Math.abs(verifiedSlip.amount - amount) <= 0.015 &&
+          verifiedSlip.status === "verified"
+            ? "verified"
+            : "warning",
+        checkslipsId: verifiedSlip.checkslipsId,
+      }
+    : null;
+
+  try {
+    await callRpc("ht_add_ledger_entries", {
+      p_token: token(),
+      p_id: user.sub,
+      p_entries: entries,
+      p_slip_verification: slipVerificationPayload,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "";
+    if (message.includes("duplicate_slip") || message.includes("23505")) {
+      throw new Error("duplicate_slip");
+    }
+    throw err;
+  }
 
   return result.settled;
 }

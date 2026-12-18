@@ -65,6 +65,8 @@ export interface Bill {
 
 export type LedgerKind = "bill" | "settlement";
 
+export type VerificationMethod = "checkslips" | "vision_ai";
+
 export interface LedgerEntry {
   id: string;
   groupId: string;
@@ -74,6 +76,7 @@ export interface LedgerEntry {
   kind: LedgerKind;
   billId?: string;
   hasSlip?: boolean;
+  verificationMethod?: VerificationMethod;
   createdAt: string;
 }
 
@@ -126,6 +129,28 @@ export interface PairBalance {
   amount: number;
 }
 
+export type NotificationType = "new_bill" | "settle_up";
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  actorId: string;
+  groupId: string;
+  expenseId?: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  amount?: number;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface RealtimeConfig {
+  url: string;
+  key: string;
+  topic: string;
+}
+
 export interface AppSnapshot {
   currentUserId: string;
   profile: Profile;
@@ -134,4 +159,6 @@ export interface AppSnapshot {
   groups: Group[];
   bills: Bill[];
   ledger: LedgerEntry[];
+  notifications: AppNotification[];
+  realtime: RealtimeConfig | null;
 }
