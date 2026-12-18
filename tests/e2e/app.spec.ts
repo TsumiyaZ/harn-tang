@@ -224,5 +224,28 @@ test.describe("Harn-Tang E2E flows", () => {
       page.getByRole("heading", { name: "ประวัติค่าใช้จ่าย" }),
     ).toBeVisible();
   });
+
+  test("serves PWA web manifest and app icons publicly without auth redirect", async ({
+    request,
+  }) => {
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as {
+      short_name?: string;
+      display?: string;
+      icons?: Array<{ src: string }>;
+    };
+    expect(manifest.short_name).toBe("หารตังค์");
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.icons?.length).toBeGreaterThanOrEqual(3);
+
+    const icon192 = await request.get("/icons/icon-192.png");
+    expect(icon192.status()).toBe(200);
+    expect(icon192.headers()["content-type"]).toContain("image/png");
+
+    const appleIcon = await request.get("/apple-touch-icon.png");
+    expect(appleIcon.status()).toBe(200);
+    expect(appleIcon.headers()["content-type"]).toContain("image/png");
+  });
 });
 

@@ -26,8 +26,27 @@ export const metadata: Metadata = {
   },
   description:
     "สร้างกลุ่ม ถ่ายรูปบิลให้ AI แยกรายการ หารค่าใช้จ่าย และติดตามยอดหนี้กับเพื่อนได้ในที่เดียว",
-  applicationName: "Harn-Tang",
+  applicationName: "หารตังค์",
   keywords: ["หารตังค์", "หารบิล", "split bill", "PromptPay", "แชร์ค่าใช้จ่าย"],
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "หารตังค์",
+    statusBarStyle: "default",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
