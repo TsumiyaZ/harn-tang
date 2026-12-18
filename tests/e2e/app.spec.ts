@@ -259,8 +259,20 @@ test.describe("Harn-Tang E2E flows", () => {
       page.getByRole("main").getByText("฿300", { exact: true }),
     ).toBeVisible();
 
-    // 3) Edit group name via Group Settings, verify leave is blocked while unpaid
+    // 3) View group members dialog, edit group name via Group Settings, verify leave is blocked while unpaid
     await page.goto("/groups/g-shabu");
+    await page
+      .getByRole("button", { name: /ดูรายชื่อสมาชิกทั้งหมด/ })
+      .click();
+    const membersModal = page.getByRole("dialog");
+    await expect(
+      membersModal.getByRole("heading", { name: "สมาชิกในกลุ่ม (2)" }),
+    ).toBeVisible();
+    await expect(membersModal.getByText("ต้น", { exact: true })).toBeVisible();
+    await expect(membersModal.getByText("ฟ้า", { exact: true })).toBeVisible();
+    await membersModal.getByRole("button", { name: "ปิด" }).click();
+    await expect(membersModal).toHaveCount(0);
+
     await page.getByRole("button", { name: "ตั้งค่ากลุ่ม" }).click();
     const settingsModal = page.getByRole("dialog");
     await expect(settingsModal).toBeVisible();

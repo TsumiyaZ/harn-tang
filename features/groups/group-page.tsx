@@ -7,9 +7,11 @@ import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
+import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Button, IconButton } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { GroupSettingsDialog } from "./group-settings-dialog";
 import { InviteSheet } from "./invite-sheet";
@@ -33,6 +35,7 @@ export function GroupPage({
     joinGroup,
   } = useApp();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const group = groupById(groupId);
@@ -81,6 +84,16 @@ export function GroupPage({
   const groupMembers = members.filter((member) =>
     group.memberIds.includes(member.id),
   );
+  const otherMembers = groupMembers.filter(
+    (member) => member.id !== currentUserId,
+  );
+  const selfMember = groupMembers.find((member) => member.id === currentUserId);
+  const stackMembers = selfMember
+    ? [...otherMembers, selfMember]
+    : otherMembers;
+  const modalMembers = selfMember
+    ? [selfMember, ...otherMembers]
+    : otherMembers;
   const groupBills = billsForGroup(group.id);
 
   return (
@@ -112,13 +125,30 @@ export function GroupPage({
               </span>
             </div>
 
-            <IconButton
-              icon="person_add"
-              label="ชวนเพื่อน"
-              variant="secondary"
-              size={18}
-              onClick={() => setInviteOpen(true)}
-            />
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMembersOpen(true)}
+                aria-label={`ดูรายชื่อสมาชิกทั้งหมด (${groupMembers.length} คน)`}
+                title={`สมาชิกในกลุ่ม ${groupMembers.length} คน`}
+                className="group press ring-focus inline-flex h-11 items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-container-lowest px-2 transition-colors hover:border-outline-variant hover:bg-surface-container-low/70 md:h-10"
+              >
+                <AvatarStack members={stackMembers} max={3} size="sm" />
+                {groupMembers.length <= 3 && (
+                  <span className="money tabular-nums pr-0.5 text-label-sm font-semibold text-on-surface-variant transition-colors group-hover:text-text-primary">
+                    {groupMembers.length}
+                  </span>
+                )}
+              </button>
+
+              <IconButton
+                icon="person_add"
+                label="ชวนเพื่อน"
+                variant="secondary"
+                size={18}
+                onClick={() => setInviteOpen(true)}
+              />
+            </div>
           </div>
 
           {groupBills.length === 0 ? (
@@ -241,6 +271,57 @@ export function GroupPage({
           className="transition-transform duration-200 group-hover:rotate-90"
         />
       </Link>
+
+      <Modal
+        open={membersOpen}
+        onClose={() => setMembersOpen(false)}
+        title={`สมาชิกในกลุ่ม (${groupMembers.length})`}
+        size="sm"
+        footer={
+          <Button
+            variant="soft"
+            fullWidth
+            icon={<Icon name="person_add" size={18} />}
+            onClick={() => {
+              setMembersOpen(false);
+              setInviteOpen(true);
+            }}
+          >
+            ชวนเพื่อนเข้ากลุ่ม
+          </Button>
+        }
+      >
+        <ul className="divide-y divide-border-subtle/80">
+          {modalMembers.map((member) => {
+            const isSelf = member.id === currentUserId;
+            return (
+              <li
+                key={member.id}
+                className="flex items-center gap-3 py-3 first:pt-0.5 last:pb-0.5"
+              >
+                <Avatar member={member} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-title-md font-semibold text-text-primary">
+                      {member.name}
+                    </p>
+                    {isSelf && (
+                      <span className="shrink-0 rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-semibold text-primary">
+                        คุณ
+                      </span>
+                    )}
+                  </div>
+                  {member.email && (
+                    <p className="mt-0.5 truncate text-label-sm text-text-muted">
+                      {member.email}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Modal>
 
       <InviteSheet
         open={inviteOpen}
