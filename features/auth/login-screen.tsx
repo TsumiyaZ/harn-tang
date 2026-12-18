@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useToast } from "@/components/ui/toast";
-import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const errorMessages: Record<string, string> = {
@@ -70,20 +69,20 @@ export function LoginScreen() {
   }
 
   return (
-    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#f4f8ff] px-4 py-12 dark:bg-[#131a28]">
-      {/* Aurora Ocean Mesh Backdrop */}
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#f2fbf9] px-4 py-12 dark:bg-[#111b24]">
+      {/* Aurora Emerald-Teal Mesh Backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
       >
-        <div className="absolute -left-24 -top-28 h-[28rem] w-[28rem] rounded-full bg-blue-500/22 blur-3xl dark:bg-blue-500/28" />
-        <div className="absolute -right-24 top-1/4 h-[26rem] w-[26rem] rounded-full bg-sky-400/22 blur-3xl dark:bg-sky-400/20" />
-        <div className="absolute -bottom-32 left-1/3 h-[24rem] w-[24rem] rounded-full bg-indigo-500/18 blur-3xl dark:bg-indigo-500/22" />
+        <div className="absolute -left-24 -top-28 h-[28rem] w-[28rem] rounded-full bg-teal-500/20 blur-3xl dark:bg-teal-500/24" />
+        <div className="absolute -right-24 top-1/4 h-[26rem] w-[26rem] rounded-full bg-emerald-400/20 blur-3xl dark:bg-emerald-400/18" />
+        <div className="absolute -bottom-32 left-1/3 h-[24rem] w-[24rem] rounded-full bg-cyan-500/16 blur-3xl dark:bg-cyan-500/18" />
         <div
-          className="absolute inset-0 opacity-[0.35] dark:opacity-[0.20]"
+          className="absolute inset-0 opacity-[0.35] dark:opacity-[0.18]"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 1px 1px, rgba(37, 99, 235, 0.22) 1px, transparent 0)",
+              "radial-gradient(circle at 1px 1px, rgba(13, 148, 136, 0.22) 1px, transparent 0)",
             backgroundSize: "24px 24px",
           }}
         />
@@ -98,31 +97,36 @@ export function LoginScreen() {
         {/* Soft aura behind login card */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-blue-500/22 via-sky-400/16 to-indigo-500/20 blur-2xl dark:from-blue-500/30 dark:via-sky-400/18 dark:to-indigo-500/22"
+          className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-teal-500/22 via-emerald-400/16 to-cyan-500/18 blur-2xl dark:from-teal-500/28 dark:via-emerald-400/18 dark:to-cyan-500/20"
         />
 
         <section className="relative overflow-hidden rounded-3xl border border-white/85 bg-white/88 p-7 shadow-float backdrop-blur-xl sm:p-8 dark:border-slate-600/35 dark:bg-[#1c2536]/88">
           {/* Top gradient accent */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500"
+            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-500 via-emerald-400 to-cyan-500"
           />
 
           {/* Soft inner sheen */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-blue-500/[0.07] to-transparent dark:from-blue-400/[0.10]"
+            className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-teal-500/[0.08] to-transparent dark:from-teal-400/[0.10]"
           />
 
-          <header className="relative flex flex-col items-center pt-2 text-center">
-            <div className="relative mb-4">
+          <header className="relative flex flex-col items-center pt-1 text-center">
+            <div className="relative mb-3">
               <div
                 aria-hidden="true"
-                className="absolute -inset-2.5 rounded-3xl bg-blue-500/30 blur-lg dark:bg-blue-500/40"
+                className="absolute -inset-3 rounded-full bg-teal-500/22 blur-xl dark:bg-teal-400/28"
               />
-              <div className="relative grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white shadow-hero dark:from-[#3b82f6] dark:to-[#2563eb]">
-                <Icon name="receipt_long" filled size={30} />
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icons/brand-logo.png"
+                alt="หารตังค์"
+                width={88}
+                height={88}
+                className="relative h-22 w-22 object-contain select-none"
+              />
             </div>
 
             <h1 className="text-[28px] font-bold leading-tight tracking-tight text-text-primary">
@@ -134,7 +138,7 @@ export function LoginScreen() {
             <a
               href="/api/auth/google"
               onClick={handleGoogleClick}
-              className="press ring-focus group flex min-h-13 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] px-5 text-label-lg font-semibold text-white shadow-hero transition-all hover:from-[#1d4ed8] hover:to-[#1e40af] dark:from-[#3b82f6] dark:to-[#2563eb] dark:hover:from-[#2563eb] dark:hover:to-[#1d4ed8]"
+              className="press ring-focus group flex min-h-13 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#0d9488] to-[#059669] px-5 text-label-lg font-semibold text-white shadow-hero transition-all hover:from-[#0f766e] hover:to-[#047857] dark:from-[#14b8a6] dark:to-[#10b981] dark:text-slate-950 dark:hover:from-[#2dd4bf] dark:hover:to-[#34d399]"
             >
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white shadow-xs">
                 <GoogleMark />

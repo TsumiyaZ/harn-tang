@@ -26,29 +26,43 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const toneStyles: Record<ToastTone, { wrap: string; icon: string; name: string }> =
-  {
-    success: {
-      wrap: "border-owed-to-you/25 bg-surface-container-lowest/95 text-text-primary",
-      icon: "bg-owed-to-you/15 text-owed-to-you",
-      name: "check_circle",
-    },
-    info: {
-      wrap: "border-primary/20 bg-surface-container-lowest/95 text-text-primary",
-      icon: "bg-primary-fixed text-primary",
-      name: "info",
-    },
-    error: {
-      wrap: "border-you-owe/25 bg-surface-container-lowest/95 text-text-primary",
-      icon: "bg-you-owe/15 text-you-owe",
-      name: "error",
-    },
-  };
+const toneStyles: Record<
+  ToastTone,
+  { wrap: string; icon: string; bar: string; name: string }
+> = {
+  success: {
+    wrap: "border-owed-to-you/25 bg-surface-container-lowest/95 text-text-primary",
+    icon: "bg-owed-to-you/15 text-owed-to-you",
+    bar: "bg-owed-to-you/70",
+    name: "check_circle",
+  },
+  info: {
+    wrap: "border-primary/20 bg-surface-container-lowest/95 text-text-primary",
+    icon: "bg-primary-fixed text-primary",
+    bar: "bg-primary/70",
+    name: "info",
+  },
+  error: {
+    wrap: "border-you-owe/25 bg-surface-container-lowest/95 text-text-primary",
+    icon: "bg-you-owe/15 text-you-owe",
+    bar: "bg-you-owe/70",
+    name: "error",
+  },
+};
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
   const timers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+
+  const dismiss = useCallback((id: number) => {
+    const timer = timers.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timers.current.delete(id);
+    }
+    setToasts((previous) => previous.filter((item) => item.id !== id));
+  }, []);
 
   const toast = useCallback((message: string, tone: ToastTone = "success") => {
     idRef.current += 1;
@@ -82,16 +96,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((item) => {
           const tone = toneStyles[item.tone];
           return (
-            <div
+            <button
               key={item.id}
+              type="button"
+              onClick={() => dismiss(item.id)}
               className={cn(
-                "animate-fade-up pointer-events-auto flex w-full max-w-sm items-center gap-2.5 rounded-2xl border px-4 py-3 shadow-float backdrop-blur",
+                "animate-toast-in press pointer-events-auto relative flex w-full max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border px-4 py-3 text-left shadow-float backdrop-blur-md",
                 tone.wrap,
               )}
             >
               <span
                 className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+                  "animate-pop flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
                   tone.icon,
                 )}
               >
@@ -100,7 +116,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <span className="text-body-md font-medium leading-snug">
                 {item.message}
               </span>
-            </div>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "animate-toast-bar absolute bottom-0 left-0 h-[2px] w-full origin-left",
+                  tone.bar,
+                )}
+              />
+            </button>
           );
         })}
       </div>

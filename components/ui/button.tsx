@@ -11,7 +11,7 @@ type Size = "sm" | "md" | "lg" | "icon";
 
 const variantStyles: Record<Variant, string> = {
   primary:
-    "bg-[#2563eb] text-white shadow-soft hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]",
+    "bg-[#0d9488] text-white shadow-soft hover:bg-[#0f766e] dark:bg-[#14b8a6] dark:text-slate-950 dark:hover:bg-[#2dd4bf]",
   secondary:
     "border border-border-subtle bg-surface-container-lowest text-text-primary hover:border-outline-variant hover:bg-surface-container-low/70",
   ghost:
@@ -71,10 +71,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {loading ? (
           <span
-            className={cn(
-              "h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent",
-              variant === "primary" && "border-white/70 border-t-transparent",
-            )}
+            className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent opacity-80"
           />
         ) : (
           icon

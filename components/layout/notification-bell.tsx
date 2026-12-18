@@ -36,7 +36,7 @@ function NotificationRow({
         "flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
         notification.isRead
           ? "bg-transparent hover:bg-surface-container-low/70"
-          : "bg-blue-50/50 hover:bg-blue-50/80 dark:bg-blue-500/[0.10] dark:hover:bg-blue-500/[0.16]",
+          : "bg-teal-50/60 hover:bg-teal-50/90 dark:bg-teal-500/[0.10] dark:hover:bg-teal-500/[0.16]",
       )}
     >
       <span
@@ -45,7 +45,7 @@ function NotificationRow({
           "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
           isSettle
             ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"
-            : "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
+            : "bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400",
         )}
       >
         {isSettle ? (
@@ -110,7 +110,7 @@ function NotificationRow({
       {!notification.isRead && (
         <span
           aria-label="ยังไม่ได้อ่าน"
-          className="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400"
+          className="mt-2 h-2 w-2 shrink-0 rounded-full bg-teal-600 dark:bg-teal-400"
         />
       )}
     </button>
@@ -228,14 +228,14 @@ export function NotificationBell({ className }: { className?: string }) {
         aria-haspopup="dialog"
         title="การแจ้งเตือน"
         className={cn(
-          "press ring-focus relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-all md:h-9 md:w-9",
+          "press ring-focus group relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-all md:h-9 md:w-9",
           open
             ? "bg-primary-fixed text-primary ring-2 ring-primary/40"
             : "text-on-surface-variant hover:bg-surface-container-low hover:text-text-primary",
         )}
       >
         <Bell
-          className="h-5 w-5"
+          className="h-5 w-5 transition-transform duration-200 group-hover:rotate-12"
           strokeWidth={open ? 2 : 1.75}
           fill={open ? "currentColor" : "none"}
           fillOpacity={open ? 0.2 : 0}

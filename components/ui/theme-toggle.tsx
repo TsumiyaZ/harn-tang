@@ -42,7 +42,7 @@ export function ThemeToggle({ className, withLabel = false }: ThemeToggleProps) 
           key={theme}
           name={isDark ? "light_mode" : "dark_mode"}
           size={20}
-          className="animate-scale-in"
+          className="animate-theme-spin"
         />
       </span>
       {withLabel && (

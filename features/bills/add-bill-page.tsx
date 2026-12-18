@@ -283,6 +283,28 @@ function AddBillForm({
   );
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<BillItem | null>(null);
+  const [itemsExpanded, setItemsExpanded] = useState(false);
+  const [savedAiDraft, setSavedAiDraft] = useState<{
+    items: BillItem[];
+    receiptPreviewUrl: string | null;
+    scannedReceiptFile: File | null;
+    scannedReceiptTotal: number | null;
+    taxEnabled: boolean;
+    vatPercent: string;
+    servicePercent: string;
+    icon: string;
+    splitMode: SplitMode;
+  } | null>(null);
+  const [savedManualDraft, setSavedManualDraft] = useState<{
+    items: BillItem[];
+    splitMode: SplitMode;
+    amount: string;
+    participants: string[];
+    exactValues: Record<string, string>;
+    taxEnabled: boolean;
+    vatPercent: string;
+    servicePercent: string;
+  } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -511,30 +533,59 @@ function AddBillForm({
         participantIds: [...group.memberIds],
       }));
 
+      if (source === "manual") {
+        setSavedManualDraft({
+          items,
+          splitMode,
+          amount,
+          participants,
+          exactValues,
+          taxEnabled,
+          vatPercent,
+          servicePercent,
+        });
+      }
+
       if (previewUrlsRef.current.receipt) {
         URL.revokeObjectURL(previewUrlsRef.current.receipt);
       }
+      const nextScannedFile = ["image/png", "image/jpeg", "image/webp"].includes(
+        prepared.type,
+      )
+        ? prepared
+        : null;
+      const nextIcon = billIcons.includes(receipt.icon)
+        ? receipt.icon
+        : "restaurant";
+      const hasTax = receipt.vatPercent > 0 || receipt.servicePercent > 0;
+      const nextVat = String(hasTax ? receipt.vatPercent : 7);
+      const nextService = String(hasTax ? receipt.servicePercent : 0);
+
       previewUrlsRef.current.receipt = nextPreview;
       previewUrlsRef.current.pending = null;
       setReceiptPreviewUrl(nextPreview);
-      setScannedReceiptFile(
-        ["image/png", "image/jpeg", "image/webp"].includes(prepared.type)
-          ? prepared
-          : null,
-      );
+      setScannedReceiptFile(nextScannedFile);
       setScanningPreviewUrl(null);
 
-      setTitle(receipt.title);
-      setIcon(billIcons.includes(receipt.icon) ? receipt.icon : "restaurant");
+      setIcon(nextIcon);
       setItems(scannedItems);
       setSplitMode("itemized");
       setSource("ai");
       setScannedReceiptTotal(receipt.receiptTotal);
-
-      const hasTax = receipt.vatPercent > 0 || receipt.servicePercent > 0;
       setTaxEnabled(hasTax);
-      setVatPercent(String(hasTax ? receipt.vatPercent : 7));
-      setServicePercent(String(hasTax ? receipt.servicePercent : 0));
+      setVatPercent(nextVat);
+      setServicePercent(nextService);
+      setSavedAiDraft({
+        items: scannedItems,
+        receiptPreviewUrl: nextPreview,
+        scannedReceiptFile: nextScannedFile,
+        scannedReceiptTotal: receipt.receiptTotal,
+        taxEnabled: hasTax,
+        vatPercent: nextVat,
+        servicePercent: nextService,
+        icon: nextIcon,
+        splitMode: "itemized",
+      });
 
       if (receipt.note && !note.trim()) {
         setNote(receipt.note);
@@ -542,7 +593,7 @@ function AddBillForm({
 
       setErrors({});
       toast(
-        `AI อ่านใบเสร็จแล้ว แยกได้ ${scannedItems.length} รายการ — ตรวจและเลือกคนหารได้เลย`,
+        `AI อ่านใบเสร็จแล้ว แยกได้ ${scannedItems.length} รายการ — ตั้งชื่อบิลและเลือกคนหารได้เลย`,
         "success",
       );
     } catch {
@@ -555,27 +606,85 @@ function AddBillForm({
     }
   }
 
-  function resetManual() {
-    if (previewUrlsRef.current.receipt) {
-      URL.revokeObjectURL(previewUrlsRef.current.receipt);
-      previewUrlsRef.current.receipt = null;
+  function switchToManual() {
+    if (source === "manual") return;
+
+    // Preserve the current AI scan + any edits so switching modes never wastes quota.
+    setSavedAiDraft({
+      items,
+      receiptPreviewUrl,
+      scannedReceiptFile,
+      scannedReceiptTotal,
+      taxEnabled,
+      vatPercent,
+      servicePercent,
+      icon,
+      splitMode,
+    });
+
+    if (savedManualDraft) {
+      setItems(savedManualDraft.items);
+      setSplitMode(savedManualDraft.splitMode);
+      setAmount(savedManualDraft.amount);
+      setParticipants(savedManualDraft.participants);
+      setExactValues(savedManualDraft.exactValues);
+      setTaxEnabled(savedManualDraft.taxEnabled);
+      setVatPercent(savedManualDraft.vatPercent);
+      setServicePercent(savedManualDraft.servicePercent);
+    } else {
+      setItems([]);
+      setSplitMode("equal");
+      setAmount("");
+      setParticipants([...group.memberIds]);
+      setExactValues({});
+      setTaxEnabled(false);
+      setVatPercent("7");
+      setServicePercent("0");
     }
-    setReceiptPreviewUrl(null);
-    setScannedReceiptFile(null);
-    setTitle("");
-    setIcon("receipt_long");
-    setItems([]);
-    setSplitMode("equal");
-    setAmount("");
-    setParticipants([...group.memberIds]);
-    setExactValues({});
-    setTaxEnabled(false);
-    setVatPercent("7");
-    setServicePercent("0");
+
     setSource("manual");
-    setScannedReceiptTotal(null);
     setErrors({});
-    toast("โหมดกรอกเอง: ใส่ยอดรวมแล้วหารเท่ากันได้เลย", "info");
+    toast("สลับเป็นกรอกเองแล้ว (ผลสแกน AI ยังเก็บไว้อยู่)", "info");
+  }
+
+  function restoreAiDraft() {
+    if (!savedAiDraft) return;
+    if (source === "manual") {
+      setSavedManualDraft({
+        items,
+        splitMode,
+        amount,
+        participants,
+        exactValues,
+        taxEnabled,
+        vatPercent,
+        servicePercent,
+      });
+    }
+
+    setItems(savedAiDraft.items);
+    setReceiptPreviewUrl(savedAiDraft.receiptPreviewUrl);
+    setScannedReceiptFile(savedAiDraft.scannedReceiptFile);
+    setScannedReceiptTotal(savedAiDraft.scannedReceiptTotal);
+    setTaxEnabled(savedAiDraft.taxEnabled);
+    setVatPercent(savedAiDraft.vatPercent);
+    setServicePercent(savedAiDraft.servicePercent);
+    setIcon(savedAiDraft.icon);
+    setSplitMode(savedAiDraft.splitMode);
+    setSource("ai");
+    setErrors({});
+    toast(
+      `กู้คืนผลสแกน AI แล้ว (${savedAiDraft.items.length} รายการ)`,
+      "info",
+    );
+  }
+
+  function handleAiModeButton() {
+    if (source === "manual" && savedAiDraft) {
+      restoreAiDraft();
+      return;
+    }
+    openReceiptPicker();
   }
 
   function openAddItem() {
@@ -708,6 +817,7 @@ function AddBillForm({
         title={isEdit ? "แก้ไขบิล" : "เพิ่มค่าใช้จ่าย"}
         subtitle={group.name}
         backHref={existingBill ? `/bills/${existingBill.id}` : `/groups/${group.id}`}
+        showBackButton
       />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 md:px-8 md:py-7">
@@ -737,16 +847,22 @@ function AddBillForm({
                 <button
                   type="button"
                   disabled={scanning}
-                  onClick={openReceiptPicker}
+                  onClick={handleAiModeButton}
                   className={cn(
                     "press ring-focus col-span-7 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3.5 text-label-lg font-semibold transition-colors disabled:opacity-70",
                     source === "ai" || scanning
-                      ? "bg-[#2563eb] text-white shadow-soft hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
+                      ? "bg-[#0d9488] text-white shadow-soft hover:bg-[#0f766e] dark:bg-[#14b8a6] dark:text-slate-950 dark:hover:bg-[#2dd4bf]"
                       : "border border-primary/30 bg-primary-fixed text-primary hover:bg-primary-fixed-dim/80",
                   )}
                 >
                   <Icon
-                    name={scanning ? "progress_activity" : "photo_camera"}
+                    name={
+                      scanning
+                        ? "progress_activity"
+                        : source === "manual" && savedAiDraft
+                          ? "auto_awesome"
+                          : "photo_camera"
+                    }
                     size={20}
                     className={scanning ? "animate-spin" : undefined}
                   />
@@ -755,13 +871,15 @@ function AddBillForm({
                       ? "กำลังสแกนใบเสร็จ..."
                       : source === "ai"
                         ? "สแกนบิลใหม่"
-                        : "สแกนบิลด้วย AI"}
+                        : savedAiDraft
+                          ? `ผลสแกน AI (${savedAiDraft.items.length})`
+                          : "สแกนบิลด้วย AI"}
                   </span>
                 </button>
                 <button
                   type="button"
                   disabled={scanning}
-                  onClick={resetManual}
+                  onClick={switchToManual}
                   className={cn(
                     "press ring-focus col-span-5 flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-3 text-label-lg font-semibold transition-colors disabled:opacity-60",
                     source === "manual" && !scanning
@@ -772,6 +890,38 @@ function AddBillForm({
                   <Icon name="edit_note" size={19} />
                   <span className="truncate">กรอกเอง</span>
                 </button>
+              </section>
+            )}
+
+            {!isEdit && !scanning && source === "manual" && savedAiDraft && (
+              <section className="animate-fade-up flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-primary-fixed/40 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2 text-label-md font-medium text-text-primary">
+                  <Icon
+                    name="auto_awesome"
+                    size={17}
+                    className="shrink-0 text-primary"
+                  />
+                  <span className="truncate">
+                    เก็บผลสแกน AI ไว้ {savedAiDraft.items.length} รายการ
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={restoreAiDraft}
+                  >
+                    ใช้ผลสแกนเดิม
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={openReceiptPicker}
+                  >
+                    สแกนใหม่
+                  </Button>
+                </div>
               </section>
             )}
 
@@ -1018,9 +1168,20 @@ function AddBillForm({
                   วิธีหารบิล
                 </h2>
                 {splitMode === "itemized" && (
-                  <span className="text-label-md text-text-muted">
-                    {items.length} รายการ
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-label-md text-text-muted">
+                      {items.length} รายการ
+                    </span>
+                    {items.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() => setItemsExpanded((prev) => !prev)}
+                        className="press ring-focus rounded-full bg-surface-container-low px-2.5 py-1 text-label-sm font-semibold text-primary transition-colors hover:bg-primary-fixed"
+                      >
+                        {itemsExpanded ? "ย่อกรอบเลื่อน" : "ขยายทั้งหมด"}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1188,7 +1349,14 @@ function AddBillForm({
                       </div>
                     </div>
                   ) : (
-                    <div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle">
+                    <div
+                      className={cn(
+                        "divide-y divide-border-subtle rounded-xl border border-border-subtle",
+                        items.length > 3 && !itemsExpanded
+                          ? "thin-scrollbar max-h-[380px] overflow-y-auto overscroll-contain sm:max-h-[460px]"
+                          : "overflow-hidden",
+                      )}
+                    >
                       {items.map((item) => {
                         const itemAmount = item.quantity * item.unitPrice;
                         const count = item.participantIds.length;
@@ -1196,7 +1364,7 @@ function AddBillForm({
                         return (
                           <article
                             key={item.id}
-                            className="space-y-3 bg-surface-container-lowest p-3.5"
+                            className="space-y-2.5 bg-surface-container-lowest p-3"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
@@ -1361,7 +1529,7 @@ function AddBillForm({
                   className={cn(
                     "relative h-7 w-12 shrink-0 rounded-full transition-colors",
                     taxEnabled
-                      ? "bg-[#2563eb] dark:bg-[#3b82f6]"
+                      ? "bg-[#0d9488] dark:bg-[#14b8a6]"
                       : "bg-surface-container-high",
                     !taxAvailable && "cursor-not-allowed opacity-50",
                   )}

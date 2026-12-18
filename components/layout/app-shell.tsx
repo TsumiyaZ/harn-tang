@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="press mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-4 text-label-lg font-semibold text-white transition-colors hover:bg-[#1d4ed8]"
+            className="press mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-4 text-label-lg font-semibold text-white transition-colors hover:bg-[#0f766e]"
           >
             <Icon name="refresh" size={18} />
             ลองอีกครั้ง

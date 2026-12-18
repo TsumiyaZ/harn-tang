@@ -43,7 +43,7 @@ const rowDateFormatter = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", {
 });
 
 const SEGMENT_COLORS = [
-  "bg-[#2563eb]",
+  "bg-[#0d9488]",
   "bg-[#0ea5e9]",
   "bg-[#6366f1]",
   "bg-[#14b8a6]",
@@ -369,15 +369,15 @@ export function HistoryPage() {
                         type="button"
                         onClick={() => setSelectedMonthKey(month.key)}
                         aria-pressed={isSelected}
-                        className="group relative z-10 flex w-[58px] shrink-0 flex-col items-center focus-visible:outline-none"
+                        className="group press relative z-10 flex w-[58px] shrink-0 flex-col items-center focus-visible:outline-none"
                       >
                         <div className="mb-1.5 flex h-5 items-center">
                           <span
                             className={cn(
-                              "money tabular-nums transition-all",
+                              "money tabular-nums transition-all duration-200",
                               isSelected
                                 ? "rounded-full bg-text-primary px-2 py-0.5 text-[10px] font-semibold leading-none text-surface shadow-soft"
-                                : "text-[11px] font-medium text-text-muted group-hover:text-text-primary",
+                                : "text-[11px] font-medium text-text-muted group-hover:-translate-y-0.5 group-hover:text-text-primary",
                             )}
                           >
                             {formatTHB(month.total)}
@@ -388,9 +388,9 @@ export function HistoryPage() {
                           <div
                             style={{ height: `${barHeight}px` }}
                             className={cn(
-                              "w-7 rounded-t-lg rounded-b-sm transition-all duration-300",
+                              "w-7 origin-bottom rounded-t-lg rounded-b-sm transition-all duration-300 group-hover:scale-y-[1.04]",
                               isSelected
-                                ? "bg-gradient-to-t from-[#2563eb] to-[#60a5fa] shadow-[0_4px_12px_rgba(37,99,235,0.24)]"
+                                ? "bg-gradient-to-t from-[#0d9488] to-[#2dd4bf] shadow-[0_4px_12px_rgba(13,148,136,0.28)]"
                                 : "bg-surface-container group-hover:bg-primary/30 dark:bg-surface-container-low dark:group-hover:bg-primary/35",
                             )}
                           />
@@ -485,10 +485,10 @@ export function HistoryPage() {
                             src={item.bill.imageUrl}
                             alt=""
                             loading="lazy"
-                            className="h-11 w-11 shrink-0 rounded-xl border border-border-subtle/70 object-cover"
+                            className="h-11 w-11 shrink-0 rounded-xl border border-border-subtle/70 object-cover transition-transform duration-150 group-hover:scale-105"
                           />
                         ) : (
-                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary">
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary transition-transform duration-150 group-hover:scale-105">
                             <Icon name={item.bill.icon || "receipt_long"} size={20} />
                           </span>
                         )}

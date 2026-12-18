@@ -24,7 +24,7 @@ export function GroupCard({
     <Link
       href={`/groups/${group.id}`}
       onClick={onOpen}
-      className="press ring-focus animate-fade-up group flex flex-col gap-2 rounded-2xl text-left"
+      className="press ring-focus animate-fade-up group flex flex-col gap-2 rounded-2xl text-left transition-transform duration-200 hover:-translate-y-0.5"
       style={{ animationDelay: `${Math.min(index, 6) * 30}ms` }}
     >
       <div
@@ -41,13 +41,13 @@ export function GroupCard({
             src={group.imageUrl}
             alt={`รูปกลุ่ม ${group.name}`}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
           />
         ) : (
           <div className="grid h-full w-full place-items-center bg-primary-fixed/55 dark:bg-surface-container-low/80">
             <span
               aria-hidden="true"
-              className="text-4xl leading-none transition-transform duration-200 group-hover:scale-105 sm:text-5xl"
+              className="text-4xl leading-none transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-3 group-hover:scale-110 sm:text-5xl"
             >
               {group.emoji}
             </span>

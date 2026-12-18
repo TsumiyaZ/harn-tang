@@ -239,12 +239,12 @@ export function DebtsPage() {
                     type="button"
                     onClick={() => setSelectedDebtId(debt.id)}
                     style={{ animationDelay: `${Math.min(index, 6) * 30}ms` }}
-                    className="card-hover press ring-focus animate-fade-up flex flex-col justify-between gap-3.5 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 text-left"
+                    className="group card-hover press ring-focus animate-fade-up flex flex-col justify-between gap-3.5 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 text-left"
                   >
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-title-md font-semibold text-text-primary">
+                          <p className="truncate text-title-md font-semibold text-text-primary transition-colors group-hover:text-primary">
                             {bill?.title ?? "ค่าใช้จ่าย"}
                           </p>
                         </div>
@@ -252,7 +252,7 @@ export function DebtsPage() {
                           {group?.name ?? "กลุ่ม"} · {formatShortDate(debt.createdAt)}
                         </p>
                       </div>
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-container-low text-primary">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-container-low text-primary transition-transform duration-150 group-hover:scale-105">
                         <Icon name="qr_code_2" size={19} />
                       </span>
                     </div>
@@ -293,7 +293,7 @@ export function DebtsPage() {
                           "inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-label-sm font-semibold",
                           owesMe
                             ? "bg-owed-to-you/12 text-owed-to-you"
-                            : "bg-[#2563eb] text-white dark:bg-[#3b82f6]",
+                            : "bg-[#0d9488] text-white dark:bg-[#14b8a6] dark:text-slate-950",
                         )}
                       >
                         {owesMe ? "รอรับเงิน" : "จ่ายหนี้"}

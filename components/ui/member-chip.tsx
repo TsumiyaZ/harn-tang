@@ -24,17 +24,25 @@ export function MemberChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "press ring-focus inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-label-md font-medium transition-colors md:min-h-9 md:px-2.5",
+        "press ring-focus inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-label-md font-medium transition-all duration-150 md:min-h-9 md:px-2.5",
         selected
-          ? "border-primary/40 bg-primary-fixed text-primary"
+          ? "border-primary/45 bg-primary-fixed text-primary shadow-xs"
           : "border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
         className,
       )}
     >
-      <Avatar member={member} size="xs" tone={selected ? "blue" : "slate"} />
+      <Avatar
+        member={member}
+        size="xs"
+        tone={selected ? "teal" : "slate"}
+        className={cn(
+          "transition-transform duration-150",
+          selected && "scale-105",
+        )}
+      />
       <span className="max-w-[120px] truncate">{member.name}</span>
       {showCheck && selected && (
-        <Icon name="check_circle" size={15} filled />
+        <Icon name="check_circle" size={15} filled className="animate-pop" />
       )}
     </button>
   );

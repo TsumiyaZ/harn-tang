@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { Icon } from "@/components/ui/icon";
 
 export function Brand({
   size = "md",
@@ -13,11 +12,10 @@ export function Brand({
 }) {
   const mark =
     size === "lg"
-      ? "h-12 w-12 rounded-2xl"
+      ? "h-12 w-12"
       : size === "sm"
-        ? "h-7 w-7 rounded-lg"
-        : "h-8 w-8 rounded-xl";
-  const icon = size === "lg" ? 24 : size === "sm" ? 16 : 18;
+        ? "h-7 w-7"
+        : "h-9 w-9";
   const text =
     size === "lg"
       ? "text-headline-md"
@@ -28,17 +26,19 @@ export function Brand({
   return (
     <Link
       href={href}
-      className={cn("inline-flex items-center gap-2.5", className)}
+      className={cn("group inline-flex items-center gap-2", className)}
       aria-label="หารตังค์"
     >
-      <span
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/icons/brand-logo.png"
+        alt=""
+        aria-hidden="true"
         className={cn(
-          "grid shrink-0 place-items-center bg-[#2563eb] text-white dark:bg-[#3b82f6]",
+          "shrink-0 object-contain transition-transform duration-200 group-hover:scale-105",
           mark,
         )}
-      >
-        <Icon name="receipt_long" filled size={icon} />
-      </span>
+      />
       <span className={cn("font-bold tracking-tight text-text-primary", text)}>
         หารตังค์
       </span>

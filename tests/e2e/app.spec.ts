@@ -358,8 +358,8 @@ test.describe("Harn-Tang E2E flows", () => {
     await expect(logoutModal).toHaveCount(0);
     await expect(page).toHaveURL(/\/profile$/);
 
-    // Sub-pages (e.g. bill detail) also show the left menu drawer button instead of a back arrow
-    await page.goto("/bills/b-shabu-1");
+    // Group page keeps the left menu drawer button (no back arrow)
+    await page.goto("/groups/g-shabu");
     await expect(page.getByRole("link", { name: "ย้อนกลับ" })).toHaveCount(0);
     await page.getByRole("button", { name: "เปิดเมนู" }).click();
     await page
@@ -367,6 +367,15 @@ test.describe("Harn-Tang E2E flows", () => {
       .getByRole("menuitem", { name: "ยอดหนี้" })
       .click();
     await expect(page).toHaveURL(/\/debts$/);
+
+    // Bill detail and add-bill pages show a clean back button returning to the group
+    await page.goto("/bills/b-shabu-1");
+    await page.getByRole("link", { name: "ย้อนกลับ" }).click();
+    await expect(page).toHaveURL(/\/groups\/g-shabu$/);
+
+    await page.goto("/groups/g-shabu/add-bill");
+    await page.getByRole("link", { name: "ย้อนกลับ" }).click();
+    await expect(page).toHaveURL(/\/groups\/g-shabu$/);
   });
 
   test("serves PWA web manifest and app icons publicly without auth redirect", async ({

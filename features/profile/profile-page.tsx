@@ -198,7 +198,7 @@ export function ProfilePage() {
 
       <main className="mx-auto w-full max-w-xl space-y-5 px-4 pb-10 pt-4 md:px-6 md:pt-6">
         {/* Centered Overlapping Avatar Hero */}
-        <section className="relative mt-11 rounded-3xl border border-blue-200/70 bg-gradient-to-b from-blue-50/85 via-sky-50/45 to-surface-container-lowest px-5 pb-5 pt-14 shadow-soft dark:border-border-subtle dark:from-blue-500/[0.10] dark:via-surface-container-lowest dark:to-surface-container-lowest">
+        <section className="relative mt-11 rounded-3xl border border-teal-200/70 bg-gradient-to-b from-teal-50/85 via-emerald-50/40 to-surface-container-lowest px-5 pb-5 pt-14 shadow-soft dark:border-border-subtle dark:from-teal-500/[0.10] dark:via-surface-container-lowest dark:to-surface-container-lowest">
           {/* Top-left Payment Settings circular button */}
           <button
             type="button"
@@ -276,8 +276,8 @@ export function ProfilePage() {
             </div>
           </div>
 
-          {/* Standout Ocean Blue Payment Card */}
-          <div className="relative mt-4 overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] p-4.5 text-white shadow-hero dark:border-blue-400/35">
+          {/* Standout Emerald-Teal Payment Card */}
+          <div className="relative mt-4 overflow-hidden rounded-2xl border border-teal-500/30 bg-gradient-to-br from-[#0d9488] via-[#0f766e] to-[#115e59] p-4.5 text-white shadow-hero dark:border-teal-400/35">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15 text-white backdrop-blur-xs">
@@ -291,7 +291,7 @@ export function ProfilePage() {
                     className={cn(
                       "mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
                       hasPaymentInfo
-                        ? "border-emerald-300/35 bg-emerald-400/20 text-emerald-50"
+                        ? "border-emerald-200/40 bg-emerald-300/20 text-emerald-50"
                         : "border-amber-300/40 bg-amber-400/25 text-amber-50",
                     )}
                   >
@@ -307,7 +307,7 @@ export function ProfilePage() {
               <button
                 type="button"
                 onClick={openPaymentSettings}
-                className="press ring-focus inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 text-label-sm font-bold text-[#1d4ed8] shadow-soft transition-colors hover:bg-blue-50"
+                className="press ring-focus inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 text-label-sm font-bold text-[#0f766e] shadow-soft transition-colors hover:bg-teal-50"
               >
                 <Icon name="edit" size={15} />
                 <span>ตั้งค่า</span>
@@ -316,7 +316,7 @@ export function ProfilePage() {
 
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/15 pt-3.5">
               <div className="min-w-0">
-                <p className="text-[11px] text-blue-100/80">
+                <p className="text-[11px] text-teal-100/80">
                   พร้อมเพย์ (PromptPay)
                 </p>
                 <p className="money mt-0.5 truncate text-label-lg font-bold text-white">
@@ -326,7 +326,7 @@ export function ProfilePage() {
                 </p>
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] text-blue-100/80">ธนาคาร</p>
+                <p className="text-[11px] text-teal-100/80">ธนาคาร</p>
                 <p className="mt-0.5 truncate text-label-md font-semibold text-white">
                   {paymentProfile.accountNumber
                     ? paymentProfile.bank || bankLabel
@@ -334,13 +334,13 @@ export function ProfilePage() {
                 </p>
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] text-blue-100/80">เลขที่บัญชี</p>
+                <p className="text-[11px] text-teal-100/80">เลขที่บัญชี</p>
                 <p className="money mt-0.5 truncate text-label-lg font-bold text-white">
                   {paymentProfile.accountNumber || "—"}
                 </p>
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] text-blue-100/80">ชื่อบัญชี</p>
+                <p className="text-[11px] text-teal-100/80">ชื่อบัญชี</p>
                 <p className="mt-0.5 truncate text-label-md font-semibold text-white">
                   {paymentProfile.accountName || profile.name}
                 </p>
@@ -352,10 +352,10 @@ export function ProfilePage() {
           <div className="mt-3.5 space-y-2.5">
             <Link
               href="/debts"
-              className="card-hover press ring-focus flex items-center justify-between gap-3 rounded-2xl border border-border-subtle/80 bg-surface-container-lowest px-4 py-3.5 shadow-soft"
+              className="card-hover press ring-focus group flex items-center justify-between gap-3 rounded-2xl border border-border-subtle/80 bg-surface-container-lowest px-4 py-3.5 shadow-soft"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-fixed text-primary">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-fixed text-primary transition-transform duration-150 group-hover:scale-105">
                   <Icon name="payments" size={20} />
                 </span>
                 <div className="min-w-0">
@@ -370,16 +370,16 @@ export function ProfilePage() {
               <Icon
                 name="chevron_right"
                 size={19}
-                className="shrink-0 text-outline"
+                className="shrink-0 text-outline transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary"
               />
             </Link>
 
             <Link
               href="/history"
-              className="card-hover press ring-focus flex items-center justify-between gap-3 rounded-2xl border border-border-subtle/80 bg-surface-container-lowest px-4 py-3.5 shadow-soft"
+              className="card-hover press ring-focus group flex items-center justify-between gap-3 rounded-2xl border border-border-subtle/80 bg-surface-container-lowest px-4 py-3.5 shadow-soft"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant transition-transform duration-150 group-hover:scale-105">
                   <Icon name="history" size={20} />
                 </span>
                 <div className="min-w-0">
@@ -394,7 +394,7 @@ export function ProfilePage() {
               <Icon
                 name="chevron_right"
                 size={19}
-                className="shrink-0 text-outline"
+                className="shrink-0 text-outline transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary"
               />
             </Link>
           </div>

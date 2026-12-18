@@ -160,6 +160,7 @@ function BillDetail({ bill }: { bill: Bill }) {
         title="รายละเอียดบิล"
         subtitle={group?.name}
         backHref={group ? `/groups/${group.id}` : "/groups"}
+        showBackButton
         actions={
           <div className="flex items-center gap-0.5">
             {isPayer && (

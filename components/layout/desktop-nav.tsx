@@ -88,7 +88,7 @@ export function DesktopSidebar() {
         <button
           type="button"
           onClick={handleAddBill}
-          className="press ring-focus flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-3.5 text-label-lg font-semibold text-white shadow-soft transition-colors hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
+          className="press ring-focus flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-3.5 text-label-lg font-semibold text-white shadow-soft transition-colors hover:bg-[#0f766e] dark:bg-[#14b8a6] dark:text-slate-950 dark:hover:bg-[#2dd4bf]"
         >
           <Icon name="add" size={20} weight={500} />
           <span>เพิ่มบิลใหม่</span>

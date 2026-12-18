@@ -817,7 +817,7 @@ export function SettleCard({
                 <button
                   type="button"
                   onClick={() => setAmount(String(slipAmount))}
-                  className="press ring-focus inline-flex h-9 items-center rounded-lg bg-[#2563eb] px-3 text-label-sm font-semibold text-white transition-colors hover:bg-[#1d4ed8]"
+                  className="press ring-focus inline-flex h-9 items-center rounded-lg bg-[#0d9488] px-3 text-label-sm font-semibold text-white transition-colors hover:bg-[#0f766e] dark:bg-[#14b8a6] dark:text-slate-950 dark:hover:bg-[#2dd4bf]"
                 >
                   ใช้ยอด {thb(slipAmount, { decimals: slipAmount % 1 !== 0 })} ตามสลิป
                 </button>
