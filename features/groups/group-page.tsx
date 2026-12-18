@@ -114,97 +114,126 @@ export function GroupPage({
         }
       />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-5 md:px-8 md:py-7">
+      <main className="mx-auto w-full max-w-5xl space-y-4 px-4 py-4 md:space-y-6 md:px-8 md:py-6">
         <section
           aria-label="สรุปยอดและสมาชิกกลุ่ม"
           className="animate-fade-up overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest"
         >
-          {group.imageUrl && (
+          {group.imageUrl ? (
             <button
               type="button"
               onClick={() => setGroupPhotoOpen(true)}
               aria-label="ดูรูปกลุ่มขนาดเต็ม"
-              className="press ring-focus group relative block w-full overflow-hidden border-b border-border-subtle bg-surface-container-low"
+              className="press ring-focus group relative block h-32 w-full overflow-hidden bg-surface-container-low text-left sm:h-40"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={group.imageUrl}
                 alt={`รูปกลุ่ม ${group.name}`}
-                className="h-48 w-full object-cover transition-transform duration-300 group-hover:scale-[1.01] sm:h-60"
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-slate-950/10"
               />
               <span
                 aria-hidden="true"
-                className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/60 text-white opacity-85 backdrop-blur-sm transition-opacity group-hover:opacity-100"
+                className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur-sm transition-opacity group-hover:bg-slate-950/75"
               >
-                <Icon name="zoom_in" size={17} />
+                <Icon name="zoom_in" size={16} />
               </span>
-            </button>
-          )}
-
-          <div className="p-5">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-4">
-                {!group.imageUrl && (
-                  <GroupAvatar
-                    emoji={group.emoji}
-                    name={group.name}
-                    size="2xl"
-                  />
-                )}
-                <div className="min-w-0">
+              <div className="absolute inset-x-0 bottom-0 px-4 pb-3 pt-6">
+                {Math.abs(net) > 0.004 && (
                   <p
                     className={cn(
-                      "money text-display-lg-mobile font-bold md:text-headline-lg",
-                      net > 0.004
-                        ? "text-owed-to-you"
-                        : net < -0.004
-                          ? "text-you-owe"
-                          : "text-text-primary",
+                      "money text-headline-md font-bold leading-tight sm:text-headline-lg",
+                      net > 0.004 ? "text-emerald-300" : "text-rose-300",
                     )}
                   >
                     {net > 0.004
                       ? `เพื่อนติดคุณ ${thb(net)}`
-                      : net < -0.004
-                        ? `คุณติดเพื่อน ${thb(Math.abs(net))}`
-                        : "เคลียร์ครบแล้ว"}
+                      : `คุณติดเพื่อน ${thb(Math.abs(net))}`}
                   </p>
-                  <p className="money mt-1 text-label-md text-text-muted">
-                    ยอดรวมทั้งกลุ่ม {thb(total)} · {groupBills.length} บิล
-                  </p>
-                </div>
+                )}
+                <p
+                  className={cn(
+                    "money text-white/90",
+                    Math.abs(net) > 0.004
+                      ? "mt-0.5 text-label-sm text-white/80"
+                      : "text-title-md font-semibold text-white",
+                  )}
+                >
+                  ยอดรวมทั้งกลุ่ม {thb(total)} · {groupBills.length} บิล
+                </p>
               </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0 sm:items-center">
-                <Button
-                  variant="secondary"
-                  onClick={goSettle}
-                  icon={<Icon name="account_balance_wallet" size={18} />}
-                >
-                  {net < -0.004 ? "เคลียร์ยอด" : "ดูยอดหนี้"}
-                </Button>
-                <Link
-                  href={`/groups/${group.id}/add-bill`}
-                  className="press ring-focus inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-4 text-label-lg font-semibold text-white shadow-soft transition-colors hover:bg-[#1d4ed8] md:h-10 dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
-                >
-                  <Icon name="add" size={19} weight={500} />
-                  <span>เพิ่มบิล</span>
-                </Link>
+            </button>
+          ) : (
+            <div className="flex items-center gap-3.5 px-4 pt-4">
+              <GroupAvatar emoji={group.emoji} name={group.name} size="xl" />
+              <div className="min-w-0 flex-1">
+                {Math.abs(net) > 0.004 ? (
+                  <>
+                    <p
+                      className={cn(
+                        "money text-headline-md font-bold leading-tight sm:text-headline-lg",
+                        net > 0.004 ? "text-owed-to-you" : "text-you-owe",
+                      )}
+                    >
+                      {net > 0.004
+                        ? `เพื่อนติดคุณ ${thb(net)}`
+                        : `คุณติดเพื่อน ${thb(Math.abs(net))}`}
+                    </p>
+                    <p className="money mt-0.5 text-label-sm text-text-muted">
+                      ยอดรวมทั้งกลุ่ม {thb(total)} · {groupBills.length} บิล
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="money text-headline-md font-bold leading-tight text-text-primary sm:text-headline-lg">
+                      ยอดรวม {thb(total)}
+                    </p>
+                    <p className="money mt-0.5 text-label-sm text-text-muted">
+                      {groupBills.length} บิล
+                    </p>
+                  </>
+                )}
               </div>
             </div>
+          )}
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle/80 pt-4">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <AvatarStack members={groupMembers} max={5} size="sm" />
-                <p className="truncate text-label-md text-on-surface-variant">
+          <div className="space-y-3 p-3.5 sm:px-4 sm:py-3.5">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={goSettle}
+                icon={<Icon name="account_balance_wallet" size={17} />}
+                className="min-h-10"
+              >
+                {net < -0.004 ? "เคลียร์ยอด" : "ดูยอดหนี้"}
+              </Button>
+              <Link
+                href={`/groups/${group.id}/add-bill`}
+                className="press ring-focus inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#2563eb] px-3.5 text-label-md font-semibold text-white shadow-soft transition-colors hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
+              >
+                <Icon name="add" size={18} weight={500} />
+                <span>เพิ่มบิล</span>
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle/80 pt-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <AvatarStack members={groupMembers} max={5} size="xs" />
+                <p className="truncate text-label-sm text-on-surface-variant">
                   {groupMembers.map((member) => member.name).join(", ")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInviteOpen(true)}
-                className="press ring-focus inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/20 bg-primary-fixed px-3 text-label-sm font-semibold text-primary transition-colors hover:bg-primary-fixed-dim/80"
+                className="press ring-focus inline-flex min-h-8 items-center gap-1 rounded-full border border-primary/20 bg-primary-fixed px-2.5 text-label-sm font-semibold text-primary transition-colors hover:bg-primary-fixed-dim/80"
               >
-                <Icon name="person_add" size={16} />
+                <Icon name="person_add" size={15} />
                 <span>ชวนเพื่อน</span>
                 <span className="money opacity-80">· {group.inviteCode}</span>
               </button>
@@ -212,7 +241,7 @@ export function GroupPage({
           </div>
         </section>
 
-        <section aria-label="รายการบิลในกลุ่ม" className="space-y-3">
+        <section aria-label="รายการบิลในกลุ่ม" className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-headline-sm text-text-primary">
               รายการบิลล่าสุด
@@ -223,7 +252,7 @@ export function GroupPage({
           </div>
 
           {groupBills.length === 0 ? (
-            <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-6 py-14 text-center">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-6 py-9 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary-fixed text-primary">
                 <Icon name="receipt_long" size={24} />
               </span>

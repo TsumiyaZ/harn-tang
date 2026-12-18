@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowRight } from "lucide-react";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useToast } from "@/components/ui/toast";
 import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -40,6 +41,7 @@ function GoogleMark() {
 export function LoginScreen() {
   const toast = useToast();
   const reportedRef = useRef(false);
+  const [redirecting, setRedirecting] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -53,6 +55,7 @@ export function LoginScreen() {
 
   function handleGoogleClick(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
+    setRedirecting(true);
     const params = new URLSearchParams(window.location.search);
     const next = params.get("next");
     const isSafeNext =
@@ -60,6 +63,10 @@ export function LoginScreen() {
     window.location.href = isSafeNext
       ? `/api/auth/google?next=${encodeURIComponent(next)}`
       : "/api/auth/google";
+  }
+
+  if (redirecting) {
+    return <PageSkeleton label="กำลังเข้าสู่ระบบ..." />;
   }
 
   return (
