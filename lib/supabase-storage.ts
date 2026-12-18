@@ -169,3 +169,27 @@ export async function deletePaymentQr(
     return false;
   }
 }
+
+/** Best-effort delete for replaced/removed group or bill images in `media`. */
+export async function deleteMediaImage(
+  config: SupabaseRpcConfig,
+  url: string | null | undefined,
+  folder?: MediaFolder,
+): Promise<boolean> {
+  const path = mediaPathFromUrl(url, folder, config);
+  if (!path) return false;
+
+  try {
+    const response = await fetch(
+      `${config.url}/storage/v1/object/${MEDIA_BUCKET}/${path}`,
+      {
+        method: "DELETE",
+        headers: storageHeaders(config),
+        cache: "no-store",
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

@@ -181,9 +181,120 @@ test.describe("Harn-Tang E2E flows", () => {
     await expect(page.getByRole("button", { name: /ค่าน้ำดื่ม/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /ชาบูหม้อไฟ/ })).toHaveCount(0);
     await expect(page.getByText("ยืนยันสลิปแล้ว")).toBeVisible();
+
+    // 3) Click "ดูสลิป" in settlement history to inspect the stored slip image
+    await page.getByRole("button", { name: "ดูสลิป" }).click();
+    const slipModal = page.getByRole("dialog");
+    await expect(slipModal).toBeVisible();
+    await expect(
+      slipModal.getByRole("heading", { name: "สลิปการโอนเงิน" }),
+    ).toBeVisible();
+    await expect(slipModal.locator("img")).toBeVisible();
+    await slipModal.getByRole("button", { name: "ปิด", exact: true }).last().click();
+    await expect(slipModal).toHaveCount(0);
   });
 
-  test("mobile viewport uses top navbar dropdown without bottom bar and shows bottom-sheet notifications", async ({
+  test("only bill payer can edit (never delete) a bill, and user can edit or leave a group", async ({
+    context,
+    page,
+  }) => {
+    const snapshot = createMockSnapshot();
+    // Add a bill paid by ต้น himself so we can verify payer edit vs non-payer lock
+    snapshot.bills.push({
+      id: "b-ton-own",
+      groupId: "g-shabu",
+      title: "ค่าขนม",
+      icon: "restaurant",
+      paidById: "user-ton",
+      createdAt: "2026-12-18T02:10:00.000Z",
+      items: [],
+      splitMode: "equal",
+      participantIds: ["user-ton", "user-fah"],
+      vatPercent: 0,
+      servicePercent: 0,
+      subtotal: 200,
+      vatAmount: 0,
+      serviceAmount: 0,
+      total: 200,
+      shares: { "user-ton": 100, "user-fah": 100 },
+      source: "manual",
+    });
+
+    await loginAsTestUser(context);
+    await installApiMocks(page, snapshot);
+
+    // 1) Viewing another member's bill (paid by ฟ้า): neither Edit nor Delete is available
+    await page.goto("/bills/b-shabu-1");
+    await expect(
+      page.getByRole("heading", { name: "ชาบูหม้อไฟ" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "แก้ไขบิล" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "ลบบิล" })).toHaveCount(0);
+
+    // Direct visit to edit someone else's bill is blocked
+    await page.goto("/bills/b-shabu-1/edit");
+    await expect(
+      page.getByRole("heading", { name: "ไม่มีสิทธิ์แก้ไขบิลนี้" }),
+    ).toBeVisible();
+
+    // 2) Viewing own bill (paid by ต้น): can Edit, cannot Delete
+    await page.goto("/bills/b-ton-own");
+    await expect(page.getByRole("heading", { name: "ค่าขนม" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "ลบบิล" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "แก้ไขบิล" }).first().click();
+    await expect(page).toHaveURL(/\/bills\/b-ton-own\/edit$/);
+
+    await page.locator("#bill-title").fill("ค่าขนม (แก้ยอด)");
+    await page.locator("#bill-amount").fill("300");
+    await page.getByRole("button", { name: "บันทึกการแก้ไข" }).first().click();
+
+    await expect(page).toHaveURL(/\/bills\/b-ton-own$/);
+    await expect(
+      page.getByRole("heading", { name: "ค่าขนม (แก้ยอด)" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText("฿300", { exact: true }),
+    ).toBeVisible();
+
+    // 3) Edit group name via Group Settings, verify leave is blocked while unpaid
+    await page.goto("/groups/g-shabu");
+    await page.getByRole("button", { name: "ตั้งค่ากลุ่ม" }).click();
+    const settingsModal = page.getByRole("dialog");
+    await expect(settingsModal).toBeVisible();
+
+    await settingsModal.locator("#edit-group-name").fill("ชาบูแก๊งเดิม");
+    await settingsModal.getByRole("button", { name: "บันทึก" }).click();
+    await expect(settingsModal).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "ชาบูแก๊งเดิม" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "ตั้งค่ากลุ่ม" }).click();
+    const leaveModal = page.getByRole("dialog");
+    await leaveModal.getByRole("button", { name: "ออกจากกลุ่ม" }).click();
+    await leaveModal.getByRole("button", { name: "ยืนยันออก" }).click();
+    await expect(
+      page.getByText("ยังมีบิลค้างชำระในกลุ่มนี้ เคลียร์ยอดก่อนออกจากกลุ่ม"),
+    ).toBeVisible();
+    await leaveModal.getByRole("button", { name: "ปิด" }).click();
+    await expect(leaveModal).toHaveCount(0);
+
+    // 4) Once all group debts are cleared, leaving the group succeeds cleanly
+    snapshot.ledger = [];
+    await page.goto("/groups/g-shabu");
+    await page.getByRole("button", { name: "ตั้งค่ากลุ่ม" }).click();
+    const finalLeaveModal = page.getByRole("dialog");
+    await finalLeaveModal.getByRole("button", { name: "ออกจากกลุ่ม" }).click();
+    await finalLeaveModal.getByRole("button", { name: "ยืนยันออก" }).click();
+
+    await expect(page).toHaveURL(/\/groups$/);
+    await expect(
+      page.getByRole("main").getByText("ชาบูแก๊งเดิม"),
+    ).toHaveCount(0);
+  });
+
+  test("mobile viewport uses left slide-over drawer, top-right profile menu, and bottom-sheet notifications", async ({
     context,
     page,
   }) => {
@@ -209,7 +320,7 @@ test.describe("Harn-Tang E2E flows", () => {
       page.getByRole("dialog", { name: "การแจ้งเตือน" }),
     ).toHaveCount(0);
 
-    // Open top-right hamburger dropdown menu and navigate to History
+    // Open left slide-over drawer menu and navigate to History
     await page.getByRole("button", { name: "เปิดเมนู" }).click();
     const menu = page.getByRole("menu", { name: "เมนูนำทาง" });
     await expect(menu).toBeVisible();
@@ -223,6 +334,35 @@ test.describe("Harn-Tang E2E flows", () => {
     await expect(
       page.getByRole("heading", { name: "ประวัติค่าใช้จ่าย" }),
     ).toBeVisible();
+
+    // Open far-right profile avatar menu, verify user details, and open Profile page
+    await page.getByRole("button", { name: "โปรไฟล์ของฉัน" }).click();
+    const profileMenu = page.getByRole("menu", { name: "เมนูโปรไฟล์" });
+    await expect(profileMenu).toBeVisible();
+    await expect(profileMenu.getByText("ต้น", { exact: true })).toBeVisible();
+    await expect(profileMenu.getByText("ton@harn-tang.test")).toBeVisible();
+    await profileMenu.getByRole("menuitem", { name: "ข้อมูลส่วนตัว" }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+
+    // Clicking logout opens a confirmation modal instead of logging out immediately
+    await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+    const logoutModal = page.getByRole("dialog");
+    await expect(
+      logoutModal.getByRole("heading", { name: "ออกจากระบบ?" }),
+    ).toBeVisible();
+    await logoutModal.getByRole("button", { name: "ยกเลิก" }).click();
+    await expect(logoutModal).toHaveCount(0);
+    await expect(page).toHaveURL(/\/profile$/);
+
+    // Sub-pages (e.g. bill detail) also show the left menu drawer button instead of a back arrow
+    await page.goto("/bills/b-shabu-1");
+    await expect(page.getByRole("link", { name: "ย้อนกลับ" })).toHaveCount(0);
+    await page.getByRole("button", { name: "เปิดเมนู" }).click();
+    await page
+      .getByRole("menu", { name: "เมนูนำทาง" })
+      .getByRole("menuitem", { name: "ยอดหนี้" })
+      .click();
+    await expect(page).toHaveURL(/\/debts$/);
   });
 
   test("serves PWA web manifest and app icons publicly without auth redirect", async ({

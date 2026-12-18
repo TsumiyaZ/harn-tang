@@ -44,6 +44,12 @@ interface CreateGroupInput {
   imageUrl?: string;
 }
 
+interface UpdateGroupInput {
+  name: string;
+  emoji: string;
+  imageUrl?: string | null;
+}
+
 interface AppContextValue extends AppState {
   loading: boolean;
   error: string | null;
@@ -58,8 +64,11 @@ interface AppContextValue extends AppState {
   setActiveGroupId: (groupId: string) => void;
   setDebtFilter: (groupId: string) => void;
   createGroup: (input: CreateGroupInput) => Promise<string>;
+  updateGroup: (groupId: string, input: UpdateGroupInput) => Promise<void>;
+  leaveGroup: (groupId: string) => Promise<{ left: boolean; groupDeleted: boolean }>;
   joinGroup: (codeOrLink: string) => Promise<string | null>;
   addBill: (input: NewBillInput) => Promise<string>;
+  updateBill: (billId: string, input: NewBillInput) => Promise<void>;
   settleUp: (
     otherId: string,
     amount: number,
@@ -149,13 +158,13 @@ function mapRealtimeNotification(
 
 async function requestJson<T>(
   url: string,
-  body: unknown,
-  method: "POST" | "PATCH" = "POST",
+  body?: unknown,
+  method: "POST" | "PATCH" | "DELETE" = "POST",
 ): Promise<T> {
   const response = await fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: "no-store",
   });
 
@@ -480,6 +489,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [reload],
   );
 
+  const updateGroup = useCallback(
+    async (groupId: string, input: UpdateGroupInput) => {
+      await requestJson(`/api/groups/${groupId}`, input, "PATCH");
+      await reload();
+    },
+    [reload],
+  );
+
+  const leaveGroup = useCallback(
+    async (groupId: string) => {
+      const data = await requestJson<{ left: boolean; groupDeleted: boolean }>(
+        `/api/groups/${groupId}`,
+        undefined,
+        "DELETE",
+      );
+      await reload();
+      return data;
+    },
+    [reload],
+  );
+
   const joinGroup = useCallback(
     async (codeOrLink: string) => {
       const code = normalizeInviteCode(codeOrLink);
@@ -508,6 +538,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await reload();
       setActiveGroupIdState(input.groupId);
       return data.billId;
+    },
+    [reload],
+  );
+
+  const updateBill = useCallback(
+    async (billId: string, input: NewBillInput) => {
+      await requestJson(`/api/bills/${billId}`, input, "PATCH");
+      await reload();
     },
     [reload],
   );
@@ -614,8 +652,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setActiveGroupId,
       setDebtFilter,
       createGroup,
+      updateGroup,
+      leaveGroup,
       joinGroup,
       addBill,
+      updateBill,
       settleUp,
       updatePaymentProfile,
       updateProfile,
@@ -637,8 +678,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       billsForGroup,
       setActiveGroupId,
       createGroup,
+      updateGroup,
+      leaveGroup,
       joinGroup,
       addBill,
+      updateBill,
       settleUp,
       updatePaymentProfile,
       updateProfile,

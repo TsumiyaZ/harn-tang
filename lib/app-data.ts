@@ -26,6 +26,7 @@ import { initialsOf, round2, toneForId } from "@/lib/utils";
 import { callRpc, getSupabaseConfig, syncProfile } from "@/lib/supabase";
 import { verifySlipVerificationToken } from "@/lib/slip-verifier";
 import {
+  deleteMediaImage,
   deletePaymentQr,
   mediaPathFromUrl,
   paymentQrPathFromUrl,
@@ -88,6 +89,7 @@ interface LedgerRow {
   kind: "bill" | "settlement";
   bill_id: string | null;
   has_slip: boolean | null;
+  slip_url?: string | null;
   verification_method?: string | null;
   created_at: string;
 }
@@ -242,6 +244,7 @@ function mapLedger(row: LedgerRow): LedgerEntry {
     kind: row.kind,
     billId: row.bill_id ?? undefined,
     hasSlip: Boolean(row.has_slip),
+    slipUrl: row.slip_url ?? undefined,
     verificationMethod: method,
     createdAt: row.created_at,
   };
@@ -369,6 +372,81 @@ export async function createGroupRecord(
 
   if (!row) throw new Error("create_group_failed");
   return mapGroup(row);
+}
+
+export async function updateGroupRecord(
+  user: SessionUser,
+  groupId: string,
+  input: { name: string; emoji: string; imageUrl?: string | null },
+): Promise<Group> {
+  if (!UUID_RE.test(groupId)) throw new Error("invalid_group_id");
+
+  const nextImageUrl = sanitizeMediaImage(input.imageUrl, "groups");
+  const result = await callRpc<{
+    group: GroupRow;
+    previous_image_url: string | null;
+  } | null>("ht_update_group", {
+    p_token: token(),
+    p_id: user.sub,
+    p_group_id: groupId,
+    p_name: input.name.trim(),
+    p_emoji: input.emoji,
+    p_image_url: nextImageUrl,
+  });
+
+  if (!result?.group) throw new Error("update_group_failed");
+
+  const config = getSupabaseConfig();
+  if (
+    config &&
+    result.previous_image_url &&
+    result.previous_image_url !== nextImageUrl
+  ) {
+    await deleteMediaImage(config, result.previous_image_url, "groups");
+  }
+
+  return mapGroup(result.group);
+}
+
+export async function leaveGroupRecord(
+  user: SessionUser,
+  groupId: string,
+): Promise<{ left: boolean; groupDeleted: boolean }> {
+  if (!UUID_RE.test(groupId)) throw new Error("invalid_group_id");
+
+  const state = await loadAppState(user);
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group || !group.memberIds.includes(user.sub)) {
+    return { left: false, groupDeleted: false };
+  }
+
+  // Prevent leaving a shared group while you still have unpaid bills in it.
+  if (group.memberIds.length > 1) {
+    const unpaid = billDebts(state.ledger, user.sub, groupId);
+    if (unpaid.length > 0) {
+      throw new Error("unsettled_group_debts");
+    }
+  }
+
+  const result = await callRpc<{
+    left: boolean;
+    group_deleted: boolean;
+    image_url: string | null;
+  } | null>("ht_leave_group", {
+    p_token: token(),
+    p_id: user.sub,
+    p_group_id: groupId,
+  });
+
+  const config = getSupabaseConfig();
+  if (config && result?.group_deleted && result.image_url) {
+    await deleteMediaImage(config, result.image_url, "groups");
+  }
+
+  return {
+    left: Boolean(result?.left),
+    groupDeleted: Boolean(result?.group_deleted),
+  };
 }
 
 export async function joinGroupRecord(
@@ -512,6 +590,72 @@ export async function addBillRecord(
 
   if (!row) throw new Error("add_bill_failed");
   return mapBill(row);
+}
+
+export async function updateBillRecord(
+  user: SessionUser,
+  billId: string,
+  input: NewBillInput,
+): Promise<Bill> {
+  if (!UUID_RE.test(billId)) throw new Error("invalid_bill_id");
+
+  const calculated = calculateBill(input);
+  const nextImageUrl = sanitizeMediaImage(input.imageUrl, "bills");
+
+  const payload = {
+    title: input.title.trim(),
+    icon: input.icon || "receipt_long",
+    imageUrl: nextImageUrl,
+    paidById: input.paidById,
+    splitMode: input.splitMode,
+    items: input.items,
+    participantIds: input.participantIds,
+    exactShares: input.exactShares,
+    vatPercent: Math.max(0, input.vatPercent || 0),
+    servicePercent: Math.max(0, input.servicePercent || 0),
+    subtotal: calculated.subtotal,
+    vatAmount: calculated.vatAmount,
+    serviceAmount: calculated.serviceAmount,
+    total: calculated.total,
+    shares: calculated.shares,
+    note: input.note?.trim() || null,
+  };
+
+  const entries = Object.entries(calculated.shares)
+    .filter(([memberId, amount]) => memberId !== input.paidById && amount > 0.004)
+    .map(([memberId, amount]) => ({
+      id: crypto.randomUUID(),
+      groupId: input.groupId,
+      fromId: memberId,
+      toId: input.paidById,
+      amount: round2(amount),
+      kind: "bill" as const,
+      billId,
+    }));
+
+  const result = await callRpc<{
+    bill: BillRow;
+    previous_image_url: string | null;
+  } | null>("ht_update_bill", {
+    p_token: token(),
+    p_id: user.sub,
+    p_bill_id: billId,
+    p_bill: payload,
+    p_entries: entries,
+  });
+
+  if (!result?.bill) throw new Error("update_bill_failed");
+
+  const config = getSupabaseConfig();
+  if (
+    config &&
+    result.previous_image_url &&
+    result.previous_image_url !== nextImageUrl
+  ) {
+    await deleteMediaImage(config, result.previous_image_url, "bills");
+  }
+
+  return mapBill(result.bill);
 }
 
 export interface SettlementSlip {

@@ -119,9 +119,7 @@ export function CreateGroupDialog({
     <Modal
       open={open}
       onClose={close}
-      eyebrow="กลุ่มใหม่"
-      title="สร้างกลุ่มหารตังค์"
-      description="ตั้งชื่อกลุ่มและเลือกรูปภาพหรืออิโมจิ ระบบจะออกลิงก์เชิญให้ทันที"
+      title="สร้างกลุ่มใหม่"
       size="sm"
       footer={
         <div className="flex gap-2.5">
@@ -203,11 +201,6 @@ export function CreateGroupDialog({
               >
                 {imagePreview ? "เปลี่ยนรูปกลุ่ม" : "อัปโหลดรูปกลุ่ม"}
               </Button>
-              <p className="text-label-sm text-text-muted">
-                {imagePreview
-                  ? "กำลังใช้รูปภาพที่เลือก · กดอิโมจิด้านล่างเพื่อสลับกลับ"
-                  : "PNG, JPG, WEBP หรือเลือกอิโมจิด้านล่าง"}
-              </p>
             </div>
           </div>
 

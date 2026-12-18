@@ -115,11 +115,8 @@ export function GroupsPage() {
                 <Icon name="group_add" size={24} />
               </span>
               <h3 className="mt-3.5 text-title-md font-semibold text-text-primary">
-                ยังไม่มีกลุ่มหารตังค์
+                ยังไม่มีกลุ่ม
               </h3>
-              <p className="mt-1 max-w-xs text-body-md text-text-muted">
-                สร้างกลุ่มแรกแล้วส่งลิงก์ให้เพื่อน หรือเข้าร่วมด้วยรหัสกลุ่มที่มีอยู่
-              </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 <Button
                   onClick={() => setCreateOpen(true)}

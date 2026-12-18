@@ -212,15 +212,10 @@ export function HistoryPage() {
 
       <main className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 md:space-y-6 md:px-8 md:py-8">
         {/* Page Header + Optional Group Filter */}
-        <header className="animate-fade-up flex flex-col gap-3.5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-label-md font-medium text-text-muted">
-              สรุปการใช้จ่ายส่วนตัว
-            </p>
-            <h1 className="mt-0.5 text-headline-lg text-text-primary">
-              ประวัติค่าใช้จ่าย
-            </h1>
-          </div>
+        <header className="animate-fade-up flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-headline-lg text-text-primary">
+            ประวัติค่าใช้จ่าย
+          </h1>
 
           {filterGroups.length > 1 && (
             <div
@@ -280,9 +275,6 @@ export function HistoryPage() {
             </span>
             <p className="mt-4 text-title-md font-semibold text-text-primary">
               ยังไม่มีประวัติค่าใช้จ่าย
-            </p>
-            <p className="mt-1 max-w-xs text-body-md text-text-muted">
-              เมื่อมีบิลที่คุณร่วมหารกับเพื่อน ระบบจะสรุปยอดและกราฟรายเดือนให้ที่นี่โดยอัตโนมัติ
             </p>
             <div className="mt-5">
               <Link href="/groups">

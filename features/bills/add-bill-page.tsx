@@ -29,7 +29,7 @@ import {
   uploadMediaFile,
 } from "@/lib/image-upload";
 import type { ScannedReceipt } from "@/lib/receipt-scan";
-import type { BillItem, BillSource, Group, SplitMode } from "@/lib/types";
+import type { Bill, BillItem, BillSource, Group, SplitMode } from "@/lib/types";
 import { cn, round2, thb } from "@/lib/utils";
 
 const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
@@ -80,6 +80,78 @@ export function AddBillPage({
   );
 }
 
+export function EditBillPage({
+  params,
+}: {
+  params: Promise<{ billId: string }>;
+}) {
+  const { billId } = use(params);
+  const { billById, groupById, currentUserId, loading } = useApp();
+  const bill = billById(billId);
+  const group = bill ? groupById(bill.groupId) : undefined;
+
+  if (loading) {
+    return <PageSkeleton label="กำลังโหลดข้อมูลบิล..." />;
+  }
+
+  if (!bill || !group) {
+    return <MissingBill />;
+  }
+
+  if (bill.paidById !== currentUserId) {
+    return <CannotEditBill billId={bill.id} />;
+  }
+
+  return (
+    <AppShell>
+      <AddBillForm key={bill.id} group={group} existingBill={bill} />
+    </AppShell>
+  );
+}
+
+function CannotEditBill({ billId }: { billId: string }) {
+  const router = useRouter();
+  return (
+    <div className="grid min-h-dvh place-items-center bg-surface px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-soft">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant">
+          <Icon name="lock" size={24} />
+        </span>
+        <h1 className="mt-3 text-headline-sm text-text-primary">
+          ไม่มีสิทธิ์แก้ไขบิลนี้
+        </h1>
+        <p className="mt-1 text-body-md text-text-muted">
+          เฉพาะผู้สำรองจ่ายเท่านั้นที่แก้ไขบิลได้
+        </p>
+        <Button
+          className="mt-5"
+          fullWidth
+          onClick={() => router.push(`/bills/${billId}`)}
+        >
+          กลับไปรายละเอียดบิล
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function MissingBill() {
+  const router = useRouter();
+  return (
+    <div className="grid min-h-dvh place-items-center bg-surface px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-border-subtle bg-surface-container-lowest p-6 text-center shadow-soft">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant">
+          <Icon name="receipt_long" size={24} />
+        </span>
+        <h1 className="mt-3 text-headline-sm text-text-primary">ไม่พบบิลนี้</h1>
+        <Button className="mt-5" fullWidth onClick={() => router.push("/groups")}>
+          กลับไปหน้ากลุ่ม
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function MissingGroup() {
   const router = useRouter();
   return (
@@ -100,34 +172,92 @@ function MissingGroup() {
   );
 }
 
-function AddBillForm({ group }: { group: Group }) {
+function AddBillForm({
+  group,
+  existingBill,
+}: {
+  group: Group;
+  existingBill?: Bill;
+}) {
+  const isEdit = Boolean(existingBill);
   const router = useRouter();
   const toast = useToast();
   const receiptInputRef = useRef<HTMLInputElement>(null);
   const billPhotoInputRef = useRef<HTMLInputElement>(null);
-  const { members, currentUserId, addBill, setActiveGroupId } = useApp();
+  const { members, currentUserId, addBill, updateBill, setActiveGroupId } =
+    useApp();
 
-  const groupMembers = useMemo(
-    () => members.filter((member) => group.memberIds.includes(member.id)),
-    [members, group.memberIds],
+  const groupMembers = useMemo(() => {
+    const allowedIds = new Set(group.memberIds);
+    if (existingBill) {
+      allowedIds.add(existingBill.paidById);
+      existingBill.participantIds.forEach((id) => allowedIds.add(id));
+      Object.keys(existingBill.shares).forEach((id) => allowedIds.add(id));
+      existingBill.items.forEach((item) =>
+        item.participantIds.forEach((id) => allowedIds.add(id)),
+      );
+    }
+    return members.filter((member) => allowedIds.has(member.id));
+  }, [members, group.memberIds, existingBill]);
+
+  const [title, setTitle] = useState(existingBill?.title ?? "");
+  const [icon, setIcon] = useState(existingBill?.icon ?? "receipt_long");
+  const [paidById, setPaidById] = useState(
+    existingBill?.paidById ?? currentUserId,
   );
-
-  const [title, setTitle] = useState("");
-  const [icon, setIcon] = useState("receipt_long");
-  const [paidById, setPaidById] = useState(currentUserId);
-  const [splitMode, setSplitMode] = useState<SplitMode>("equal");
-  const [participants, setParticipants] = useState<string[]>(group.memberIds);
-  const [items, setItems] = useState<BillItem[]>([]);
-  const [amount, setAmount] = useState("");
-  const [exactValues, setExactValues] = useState<Record<string, string>>({});
-  const [taxEnabled, setTaxEnabled] = useState(false);
-  const [vatPercent, setVatPercent] = useState("7");
-  const [servicePercent, setServicePercent] = useState("0");
-  const [note, setNote] = useState("");
-  const [source, setSource] = useState<BillSource>("manual");
+  const [splitMode, setSplitMode] = useState<SplitMode>(
+    existingBill?.splitMode ?? "equal",
+  );
+  const [participants, setParticipants] = useState<string[]>(() => {
+    if (!existingBill) return group.memberIds;
+    return existingBill.participantIds.length > 0
+      ? existingBill.participantIds
+      : Object.keys(existingBill.shares);
+  });
+  const [items, setItems] = useState<BillItem[]>(existingBill?.items ?? []);
+  const [amount, setAmount] = useState(() => {
+    if (
+      existingBill &&
+      existingBill.splitMode === "equal" &&
+      existingBill.items.length === 0
+    ) {
+      return String(existingBill.total);
+    }
+    return "";
+  });
+  const [exactValues, setExactValues] = useState<Record<string, string>>(() => {
+    if (!existingBill || existingBill.splitMode !== "exact") return {};
+    const sourceShares = existingBill.exactShares ?? existingBill.shares;
+    const initial: Record<string, string> = {};
+    Object.entries(sourceShares).forEach(([memberId, value]) => {
+      if (value > 0) initial[memberId] = String(value);
+    });
+    return initial;
+  });
+  const [taxEnabled, setTaxEnabled] = useState(() =>
+    existingBill
+      ? existingBill.vatPercent > 0 || existingBill.servicePercent > 0
+      : false,
+  );
+  const [vatPercent, setVatPercent] = useState(() =>
+    existingBill && existingBill.vatPercent > 0
+      ? String(existingBill.vatPercent)
+      : "7",
+  );
+  const [servicePercent, setServicePercent] = useState(() =>
+    existingBill && existingBill.servicePercent > 0
+      ? String(existingBill.servicePercent)
+      : "0",
+  );
+  const [note, setNote] = useState(existingBill?.note ?? "");
+  const [source, setSource] = useState<BillSource>(
+    existingBill?.source ?? "manual",
+  );
   const [scanning, setScanning] = useState(false);
   const [billImageFile, setBillImageFile] = useState<File | null>(null);
-  const [billPhotoUrl, setBillPhotoUrl] = useState<string | null>(null);
+  const [billPhotoUrl, setBillPhotoUrl] = useState<string | null>(
+    existingBill?.imageUrl ?? null,
+  );
   const [billPhotoOpen, setBillPhotoOpen] = useState(false);
   const [scannedReceiptFile, setScannedReceiptFile] = useState<File | null>(
     null,
@@ -516,12 +646,12 @@ function AddBillForm({ group }: { group: Group }) {
 
     setSubmitting(true);
     try {
-      let imageUrl: string | undefined;
+      let imageUrl: string | undefined = billPhotoUrl ?? undefined;
       if (billImageFile) {
         imageUrl = await uploadMediaFile(billImageFile, "bills");
       }
 
-      const billId = await addBill({
+      const payload = {
         groupId: group.id,
         title,
         icon,
@@ -536,8 +666,17 @@ function AddBillForm({ group }: { group: Group }) {
         vatPercent: taxEnabled ? Number(vatPercent) || 0 : 0,
         servicePercent: taxEnabled ? Number(servicePercent) || 0 : 0,
         note: note.trim() || undefined,
-      });
+      };
 
+      if (existingBill) {
+        await updateBill(existingBill.id, payload);
+        setActiveGroupId(group.id);
+        toast("บันทึกการแก้ไขบิลแล้ว", "success");
+        router.push(`/bills/${existingBill.id}`);
+        return;
+      }
+
+      const billId = await addBill(payload);
       setActiveGroupId(group.id);
       toast("บันทึกบิลแล้ว ระบบคำนวณยอดให้ทุกคนเรียบร้อย", "success");
       router.push(`/bills/${billId}`);
@@ -566,9 +705,9 @@ function AddBillForm({ group }: { group: Group }) {
     <div className="flex min-h-dvh flex-col bg-surface pb-28 lg:pb-10">
       <AppHeader
         variant="back"
-        title="เพิ่มค่าใช้จ่าย"
+        title={isEdit ? "แก้ไขบิล" : "เพิ่มค่าใช้จ่าย"}
         subtitle={group.name}
-        backHref={`/groups/${group.id}`}
+        backHref={existingBill ? `/bills/${existingBill.id}` : `/groups/${group.id}`}
       />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 md:px-8 md:py-7">
@@ -590,49 +729,51 @@ function AddBillForm({ group }: { group: Group }) {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left column: Scan/Manual, Bill Details, Split Editor */}
           <div className="space-y-5 lg:col-span-7">
-            <section
-              aria-label="วิธีการเพิ่มบิล"
-              className="grid grid-cols-12 gap-2.5"
-            >
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={openReceiptPicker}
-                className={cn(
-                  "press ring-focus col-span-7 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3.5 text-label-lg font-semibold transition-colors disabled:opacity-70",
-                  source === "ai" || scanning
-                    ? "bg-[#2563eb] text-white shadow-soft hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
-                    : "border border-primary/30 bg-primary-fixed text-primary hover:bg-primary-fixed-dim/80",
-                )}
+            {!isEdit && (
+              <section
+                aria-label="วิธีการเพิ่มบิล"
+                className="grid grid-cols-12 gap-2.5"
               >
-                <Icon
-                  name={scanning ? "progress_activity" : "photo_camera"}
-                  size={20}
-                  className={scanning ? "animate-spin" : undefined}
-                />
-                <span className="truncate">
-                  {scanning
-                    ? "กำลังสแกนใบเสร็จ..."
-                    : source === "ai"
-                      ? "สแกนบิลใหม่"
-                      : "สแกนบิลด้วย AI"}
-                </span>
-              </button>
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={resetManual}
-                className={cn(
-                  "press ring-focus col-span-5 flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-3 text-label-lg font-semibold transition-colors disabled:opacity-60",
-                  source === "manual" && !scanning
-                    ? "border border-text-primary bg-text-primary text-surface"
-                    : "border border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
-                )}
-              >
-                <Icon name="edit_note" size={19} />
-                <span className="truncate">กรอกเอง</span>
-              </button>
-            </section>
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={openReceiptPicker}
+                  className={cn(
+                    "press ring-focus col-span-7 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3.5 text-label-lg font-semibold transition-colors disabled:opacity-70",
+                    source === "ai" || scanning
+                      ? "bg-[#2563eb] text-white shadow-soft hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
+                      : "border border-primary/30 bg-primary-fixed text-primary hover:bg-primary-fixed-dim/80",
+                  )}
+                >
+                  <Icon
+                    name={scanning ? "progress_activity" : "photo_camera"}
+                    size={20}
+                    className={scanning ? "animate-spin" : undefined}
+                  />
+                  <span className="truncate">
+                    {scanning
+                      ? "กำลังสแกนใบเสร็จ..."
+                      : source === "ai"
+                        ? "สแกนบิลใหม่"
+                        : "สแกนบิลด้วย AI"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={resetManual}
+                  className={cn(
+                    "press ring-focus col-span-5 flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-3 text-label-lg font-semibold transition-colors disabled:opacity-60",
+                    source === "manual" && !scanning
+                      ? "border border-text-primary bg-text-primary text-surface"
+                      : "border border-border-subtle bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-text-primary",
+                  )}
+                >
+                  <Icon name="edit_note" size={19} />
+                  <span className="truncate">กรอกเอง</span>
+                </button>
+              </section>
+            )}
 
             {scanning && (
               <section className="animate-fade-up flex items-center gap-3.5 rounded-2xl border border-primary/25 bg-primary-fixed/50 p-4">
@@ -652,19 +793,14 @@ function AddBillForm({ group }: { group: Group }) {
                     />
                   </span>
                 )}
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 text-title-md font-semibold text-primary">
-                    <Icon name="auto_awesome" size={17} />
-                    <span>AI กำลังอ่านใบเสร็จ...</span>
-                  </p>
-                  <p className="mt-0.5 text-label-md text-on-surface-variant">
-                    กำลังแยกรายการอาหาร จำนวน ราคา และ VAT/Service ให้อัตโนมัติ
-                  </p>
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 text-title-md font-semibold text-primary">
+                  <Icon name="auto_awesome" size={17} />
+                  <span>AI กำลังอ่านใบเสร็จ...</span>
                 </div>
               </section>
             )}
 
-            {!scanning && source === "ai" && (
+            {!isEdit && !scanning && source === "ai" && (
               <section className="animate-fade-up space-y-2.5 rounded-2xl border border-primary/20 bg-surface-container-lowest p-4">
                 <div className="flex items-center gap-3">
                   {receiptPreviewUrl ? (
@@ -692,11 +828,14 @@ function AddBillForm({ group }: { group: Group }) {
                         {items.length} รายการ
                       </span>
                     </div>
-                    <p className="mt-0.5 text-label-sm text-text-muted">
-                      {scannedReceiptTotal !== null
-                        ? `ยอดบนใบเสร็จ ${thb(scannedReceiptTotal, { decimals: scannedReceiptTotal % 1 !== 0 })} · ตรวจและเลือกคนหารด้านล่าง`
-                        : "ตรวจราคาและเลือกคนหารในแต่ละรายการด้านล่าง"}
-                    </p>
+                    {scannedReceiptTotal !== null && (
+                      <p className="money mt-0.5 text-label-sm text-text-muted">
+                        ยอดบนใบเสร็จ{" "}
+                        {thb(scannedReceiptTotal, {
+                          decimals: scannedReceiptTotal % 1 !== 0,
+                        })}
+                      </p>
+                    )}
                   </div>
                   {receiptPreviewUrl ? (
                     <Button
@@ -774,17 +913,12 @@ function AddBillForm({ group }: { group: Group }) {
 
               <div className="space-y-2.5 border-t border-border-subtle/80 pt-4">
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-label-lg font-medium text-text-primary">
-                      รูปเหตุการณ์ / บรรยากาศ{" "}
-                      <span className="font-normal text-text-muted">
-                        (ไม่บังคับ)
-                      </span>
-                    </p>
-                    <p className="text-label-sm text-text-muted">
-                      แนบรูปหมูกระทะ รูปฮาๆ กับเพื่อน หรือรูปใบเสร็จเก็บไว้ดูในบิลนี้
-                    </p>
-                  </div>
+                  <p className="text-label-lg font-medium text-text-primary">
+                    รูปภาพประกอบ{" "}
+                    <span className="font-normal text-text-muted">
+                      (ไม่บังคับ)
+                    </span>
+                  </p>
                   {billPhotoUrl && (
                     <button
                       type="button"
@@ -811,28 +945,23 @@ function AddBillForm({ group }: { group: Group }) {
                         className="h-48 w-full object-cover sm:h-56"
                       />
                     </button>
-                    <div className="flex items-center justify-between gap-2 border-t border-border-subtle/80 bg-surface-container-lowest px-3 py-2">
-                      <span className="truncate text-label-sm text-text-muted">
-                        เพื่อนในกลุ่มจะเห็นรูปนี้บนหน้าบิล
-                      </span>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setBillPhotoOpen(true)}
-                        >
-                          ดูเต็มจอ
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => billPhotoInputRef.current?.click()}
-                        >
-                          เปลี่ยนรูป
-                        </Button>
-                      </div>
+                    <div className="flex items-center justify-end gap-1.5 border-t border-border-subtle/80 bg-surface-container-lowest px-3 py-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setBillPhotoOpen(true)}
+                      >
+                        ดูเต็มจอ
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => billPhotoInputRef.current?.click()}
+                      >
+                        เปลี่ยนรูป
+                      </Button>
                     </div>
                   </div>
                 ) : (
@@ -840,18 +969,13 @@ function AddBillForm({ group }: { group: Group }) {
                     <button
                       type="button"
                       onClick={() => billPhotoInputRef.current?.click()}
-                      className="press ring-focus flex min-h-20 w-full items-center gap-3.5 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
+                      className="press ring-focus flex min-h-16 w-full items-center gap-3.5 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
                     >
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container-lowest text-primary">
                         <Icon name="add_photo_alternate" size={22} />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-label-md font-semibold text-text-primary">
-                          ถ่ายรูปหรือเลือกรูปเหตุการณ์ตอนนั้น
-                        </span>
-                        <span className="block text-label-sm text-text-muted">
-                          เช่น รูปเตาหมูกระทะ รูปกับแก๊งเพื่อน · PNG, JPG, WEBP
-                        </span>
+                      <span className="text-label-md font-semibold text-text-primary">
+                        เพิ่มรูปภาพ
                       </span>
                     </button>
 
@@ -1044,9 +1168,6 @@ function AddBillForm({ group }: { group: Group }) {
                       <p className="mt-2.5 text-title-md font-semibold text-text-primary">
                         ยังไม่มีรายการในบิล
                       </p>
-                      <p className="mt-0.5 text-body-md text-text-muted">
-                        สแกนใบเสร็จด้วย AI หรือเพิ่มทีละรายการด้านล่าง
-                      </p>
                       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                         <Button
                           size="sm"
@@ -1225,11 +1346,11 @@ function AddBillForm({ group }: { group: Group }) {
                   <h2 className="text-title-md font-semibold text-text-primary">
                     VAT / Service Charge
                   </h2>
-                  <p className="mt-0.5 text-label-sm text-text-muted">
-                    {taxAvailable
-                      ? "เปิดเมื่อใบเสร็จยังไม่รวมภาษีหรือค่าบริการ"
-                      : "โหมดนี้ใช้ยอดสุทธิ — เพิ่มรายการเพื่อคิด VAT"}
-                  </p>
+                  {!taxAvailable && (
+                    <p className="mt-0.5 text-label-sm text-text-muted">
+                      ใช้ได้เมื่อเพิ่มรายการย่อย
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -1338,7 +1459,7 @@ function AddBillForm({ group }: { group: Group }) {
                 loading={submitting}
                 icon={<Icon name="check_circle" size={19} />}
               >
-                บันทึกบิล
+                {isEdit ? "บันทึกการแก้ไข" : "บันทึกบิล"}
               </Button>
             </section>
           </div>
@@ -1367,7 +1488,7 @@ function AddBillForm({ group }: { group: Group }) {
             className="min-w-[160px]"
             icon={<Icon name="check_circle" size={19} />}
           >
-            บันทึกบิล
+            {isEdit ? "บันทึกการแก้ไข" : "บันทึกบิล"}
           </Button>
         </div>
       </footer>

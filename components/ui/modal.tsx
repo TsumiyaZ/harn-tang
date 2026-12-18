@@ -15,13 +15,14 @@ interface ModalProps {
   eyebrow?: string;
   children: ReactNode;
   footer?: ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   className?: string;
   /** Center the dialog on every screen size instead of a mobile bottom sheet. */
   centered?: boolean;
 }
 
 const sizeStyles = {
+  xs: "max-w-[320px]",
   sm: "md:max-w-md",
   md: "md:max-w-lg",
   lg: "md:max-w-xl",

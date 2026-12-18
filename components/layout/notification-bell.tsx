@@ -1,33 +1,11 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type TouchEvent,
-} from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCircle2, ReceiptText } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import type { AppNotification } from "@/lib/types";
 import { cn, relativeDate, thb } from "@/lib/utils";
-
-const emptySubscribe = () => () => {};
-
-function subscribeDesktopQuery(callback: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const mq = window.matchMedia("(min-width: 768px)");
-  mq.addEventListener("change", callback);
-  return () => mq.removeEventListener("change", callback);
-}
-
-function getIsDesktop() {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(min-width: 768px)").matches;
-}
 
 function NotificationRow({
   notification,
@@ -148,7 +126,7 @@ function NotificationListContent({
 
   if (notifications.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
         <Bell
           className="h-9 w-9 text-text-muted/45"
           strokeWidth={1.5}
@@ -178,27 +156,11 @@ export function NotificationBell({ className }: { className?: string }) {
   const router = useRouter();
   const { unreadCount, markAsRead, markAllAsRead } = useApp();
   const [open, setOpen] = useState(false);
-  const [dragOffset, setDragOffset] = useState(0);
   const [, setTimeTick] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const touchStartYRef = useRef<number | null>(null);
 
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-  const isDesktop = useSyncExternalStore(
-    subscribeDesktopQuery,
-    getIsDesktop,
-    () => false,
-  );
-
-  const close = useCallback(() => {
-    setOpen(false);
-    setDragOffset(0);
-  }, []);
+  const close = useCallback(() => setOpen(false), []);
 
   // Refresh relative timestamps once per minute while the panel is open.
   useEffect(() => {
@@ -209,7 +171,7 @@ export function NotificationBell({ className }: { className?: string }) {
     return () => window.clearInterval(interval);
   }, [open]);
 
-  // Close on Escape key; close on outside click on desktop.
+  // Close on Escape key or outside click.
   useEffect(() => {
     if (!open) return;
 
@@ -218,7 +180,6 @@ export function NotificationBell({ className }: { className?: string }) {
     }
 
     function handlePointerDown(event: PointerEvent) {
-      if (!isDesktop) return;
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -233,17 +194,7 @@ export function NotificationBell({ className }: { className?: string }) {
       window.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("pointerdown", handlePointerDown);
     };
-  }, [open, isDesktop, close]);
-
-  // Lock background page scroll while mobile bottom sheet is open.
-  useEffect(() => {
-    if (!open || isDesktop) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [open, isDesktop]);
+  }, [open, close]);
 
   const handleSelect = useCallback(
     (notification: AppNotification) => {
@@ -261,45 +212,7 @@ export function NotificationBell({ className }: { className?: string }) {
     [markAsRead, close, router],
   );
 
-  const handleSheetTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    touchStartYRef.current = event.touches[0]?.clientY ?? null;
-    setDragOffset(0);
-  };
-
-  const handleSheetTouchMove = (event: TouchEvent<HTMLDivElement>) => {
-    if (touchStartYRef.current === null) return;
-    const currentY = event.touches[0]?.clientY ?? touchStartYRef.current;
-    const delta = Math.max(0, currentY - touchStartYRef.current);
-    setDragOffset(delta);
-  };
-
-  const handleSheetTouchEnd = () => {
-    if (dragOffset > 72) {
-      close();
-    } else {
-      setDragOffset(0);
-    }
-    touchStartYRef.current = null;
-  };
-
   const badgeLabel = unreadCount > 9 ? "9+" : String(unreadCount);
-
-  const panelHeader = (
-    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle/80 px-4 py-3">
-      <h2 className="text-title-md font-semibold text-text-primary">
-        การแจ้งเตือน
-      </h2>
-      {unreadCount > 0 && (
-        <button
-          type="button"
-          onClick={() => void markAllAsRead()}
-          className="ring-focus rounded-md px-1.5 py-0.5 text-label-md font-medium text-primary transition-colors hover:text-primary/80"
-        >
-          อ่านทั้งหมดแล้ว
-        </button>
-      )}
-    </div>
-  );
 
   return (
     <div ref={containerRef} className={cn("relative", className)}>
@@ -330,58 +243,29 @@ export function NotificationBell({ className }: { className?: string }) {
         )}
       </button>
 
-      {/* Desktop Popover Dropdown */}
-      {open && isDesktop && (
+      {open && (
         <section
           role="dialog"
           aria-label="การแจ้งเตือน"
-          className="animate-scale-in absolute right-0 top-full z-50 mt-2 flex max-h-[480px] w-96 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest shadow-float"
+          className="animate-scale-in fixed right-3 top-16 z-50 flex max-h-[min(70dvh,460px)] w-[min(calc(100vw-1.5rem),22rem)] origin-top-right flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest shadow-float md:absolute md:right-0 md:top-full md:mt-2 md:max-h-[480px] md:w-96"
         >
-          {panelHeader}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle/80 px-4 py-3">
+            <h2 className="text-title-md font-semibold text-text-primary">
+              การแจ้งเตือน
+            </h2>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void markAllAsRead()}
+                className="ring-focus rounded-md px-1.5 py-0.5 text-label-md font-medium text-primary transition-colors hover:text-primary/80"
+              >
+                อ่านทั้งหมดแล้ว
+              </button>
+            )}
+          </div>
           <NotificationListContent onSelect={handleSelect} />
         </section>
       )}
-
-      {/* Mobile Bottom Sheet */}
-      {mounted &&
-        open &&
-        !isDesktop &&
-        createPortal(
-          <div
-            role="presentation"
-            className="animate-fade-in fixed inset-0 z-[100] flex items-end bg-slate-950/50 backdrop-blur-[4px]"
-            onPointerDown={(event) => {
-              if (event.target === event.currentTarget) close();
-            }}
-          >
-            <section
-              role="dialog"
-              aria-modal="true"
-              aria-label="การแจ้งเตือน"
-              style={
-                dragOffset > 0
-                  ? { transform: `translateY(${dragOffset}px)` }
-                  : undefined
-              }
-              className={cn(
-                "animate-slide-up flex h-[78dvh] max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border-subtle bg-surface-container-lowest pb-[env(safe-area-inset-bottom)] shadow-float",
-                dragOffset === 0 && "transition-transform duration-200",
-              )}
-            >
-              <div
-                onTouchStart={handleSheetTouchStart}
-                onTouchMove={handleSheetTouchMove}
-                onTouchEnd={handleSheetTouchEnd}
-                className="shrink-0 touch-none"
-              >
-                <div className="mx-auto mb-1 mt-2.5 h-1 w-10 rounded-full bg-outline-variant" />
-                {panelHeader}
-              </div>
-              <NotificationListContent onSelect={handleSelect} />
-            </section>
-          </div>,
-          document.body,
-        )}
     </div>
   );
 }

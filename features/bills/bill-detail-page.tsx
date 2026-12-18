@@ -133,12 +133,21 @@ function BillDetail({ bill }: { bill: Bill }) {
         subtitle={group?.name}
         backHref={group ? `/groups/${group.id}` : "/groups"}
         actions={
-          <IconButton
-            icon={shared ? "check" : "share"}
-            label="แชร์บิล"
-            onClick={shareBill}
-            className={shared ? "text-owed-to-you" : undefined}
-          />
+          <div className="flex items-center gap-0.5">
+            {isPayer && (
+              <IconButton
+                icon="edit"
+                label="แก้ไขบิล"
+                onClick={() => router.push(`/bills/${bill.id}/edit`)}
+              />
+            )}
+            <IconButton
+              icon={shared ? "check" : "share"}
+              label="แชร์บิล"
+              onClick={shareBill}
+              className={shared ? "text-owed-to-you" : undefined}
+            />
+          </div>
         }
       />
 
@@ -449,26 +458,28 @@ function BillDetail({ bill }: { bill: Bill }) {
             </section>
 
             <div className="flex flex-wrap gap-2.5">
-              {group && (
+              {isPayer && (
                 <Button
                   variant="secondary"
                   fullWidth
+                  onClick={() => router.push(`/bills/${bill.id}/edit`)}
+                  icon={<Icon name="edit" size={18} />}
+                  className="sm:flex-1"
+                >
+                  แก้ไขบิล
+                </Button>
+              )}
+              {group && (
+                <Button
+                  variant={isPayer ? "ghost" : "secondary"}
+                  fullWidth
                   onClick={() => router.push(`/groups/${group.id}/add-bill`)}
                   icon={<Icon name="add" size={18} />}
-                  className="sm:flex-1"
+                  className={isPayer ? "sm:w-auto" : "sm:flex-1"}
                 >
                   เพิ่มบิลใหม่ในกลุ่ม
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => router.push("/groups")}
-                icon={<Icon name="group" size={18} />}
-                className="sm:w-auto"
-              >
-                ดูกลุ่มทั้งหมด
-              </Button>
             </div>
           </div>
         </div>

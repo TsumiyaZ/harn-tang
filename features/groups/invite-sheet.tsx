@@ -62,9 +62,7 @@ export function InviteSheet({
       open={open}
       onClose={onClose}
       size="sm"
-      eyebrow="เชิญเพื่อน"
       title={`ชวนเข้ากลุ่ม "${group.name}"`}
-      description="ให้เพื่อนสแกน QR หรือส่งลิงก์เชิญด้านล่าง"
       footer={
         <div className="flex gap-2.5">
           <Button

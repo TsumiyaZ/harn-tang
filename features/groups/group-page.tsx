@@ -10,9 +10,10 @@ import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { AvatarStack } from "@/components/ui/avatar";
 import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { GroupSettingsDialog } from "./group-settings-dialog";
 import { InviteSheet } from "./invite-sheet";
 import { groupNet, groupTotal } from "@/lib/finance";
 import { cn, relativeDate, thb } from "@/lib/utils";
@@ -38,6 +39,7 @@ export function GroupPage({
     joinGroup,
   } = useApp();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [groupPhotoOpen, setGroupPhotoOpen] = useState(false);
 
   const group = groupById(groupId);
@@ -104,106 +106,109 @@ export function GroupPage({
         subtitle={`สมาชิก ${groupMembers.length} คน`}
         backHref="/groups"
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setInviteOpen(true)}
-            icon={<Icon name="person_add" size={17} />}
-          >
-            <span className="hidden sm:inline">ชวนเพื่อน</span>
-            <span className="sm:hidden">ชวน</span>
-          </Button>
+          <IconButton
+            icon="settings"
+            label="ตั้งค่ากลุ่ม"
+            onClick={() => setSettingsOpen(true)}
+          />
         }
       />
 
       <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-5 md:px-8 md:py-7">
         <section
           aria-label="สรุปยอดและสมาชิกกลุ่ม"
-          className="animate-fade-up rounded-2xl border border-border-subtle bg-surface-container-lowest p-5"
+          className="animate-fade-up overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest"
         >
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
-              {group.imageUrl ? (
-                <button
-                  type="button"
-                  onClick={() => setGroupPhotoOpen(true)}
-                  aria-label="ดูรูปกลุ่มขนาดเต็ม"
-                  className="press ring-focus shrink-0 rounded-2xl"
-                >
+          {group.imageUrl && (
+            <button
+              type="button"
+              onClick={() => setGroupPhotoOpen(true)}
+              aria-label="ดูรูปกลุ่มขนาดเต็ม"
+              className="press ring-focus group relative block w-full overflow-hidden border-b border-border-subtle bg-surface-container-low"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={group.imageUrl}
+                alt={`รูปกลุ่ม ${group.name}`}
+                className="h-48 w-full object-cover transition-transform duration-300 group-hover:scale-[1.01] sm:h-60"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/60 text-white opacity-85 backdrop-blur-sm transition-opacity group-hover:opacity-100"
+              >
+                <Icon name="zoom_in" size={17} />
+              </span>
+            </button>
+          )}
+
+          <div className="p-5">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-4">
+                {!group.imageUrl && (
                   <GroupAvatar
                     emoji={group.emoji}
-                    imageUrl={group.imageUrl}
                     name={group.name}
                     size="2xl"
                   />
-                </button>
-              ) : (
-                <GroupAvatar
-                  emoji={group.emoji}
-                  imageUrl={group.imageUrl}
-                  name={group.name}
-                  size="2xl"
-                />
-              )}
-              <div className="min-w-0">
-                <p className="text-label-md text-text-muted">
-                  สถานะของคุณในกลุ่มนี้
-                </p>
-                <p
-                  className={cn(
-                    "money mt-0.5 text-display-lg-mobile font-bold md:text-headline-lg",
-                    net > 0.004
-                      ? "text-owed-to-you"
+                )}
+                <div className="min-w-0">
+                  <p
+                    className={cn(
+                      "money text-display-lg-mobile font-bold md:text-headline-lg",
+                      net > 0.004
+                        ? "text-owed-to-you"
+                        : net < -0.004
+                          ? "text-you-owe"
+                          : "text-text-primary",
+                    )}
+                  >
+                    {net > 0.004
+                      ? `เพื่อนติดคุณ ${thb(net)}`
                       : net < -0.004
-                        ? "text-you-owe"
-                        : "text-text-primary",
-                  )}
+                        ? `คุณติดเพื่อน ${thb(Math.abs(net))}`
+                        : "เคลียร์ครบแล้ว"}
+                  </p>
+                  <p className="money mt-1 text-label-md text-text-muted">
+                    ยอดรวมทั้งกลุ่ม {thb(total)} · {groupBills.length} บิล
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0 sm:items-center">
+                <Button
+                  variant="secondary"
+                  onClick={goSettle}
+                  icon={<Icon name="account_balance_wallet" size={18} />}
                 >
-                  {net > 0.004
-                    ? `เพื่อนติดคุณ ${thb(net)}`
-                    : net < -0.004
-                      ? `คุณติดเพื่อน ${thb(Math.abs(net))}`
-                      : "เคลียร์ครบแล้ว"}
-                </p>
-                <p className="money mt-1 text-label-md text-text-muted">
-                  ยอดรวมทั้งกลุ่ม {thb(total)} · {groupBills.length} บิล
-                </p>
+                  {net < -0.004 ? "เคลียร์ยอด" : "ดูยอดหนี้"}
+                </Button>
+                <Link
+                  href={`/groups/${group.id}/add-bill`}
+                  className="press ring-focus inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-4 text-label-lg font-semibold text-white shadow-soft transition-colors hover:bg-[#1d4ed8] md:h-10 dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
+                >
+                  <Icon name="add" size={19} weight={500} />
+                  <span>เพิ่มบิล</span>
+                </Link>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0 sm:items-center">
-              <Button
-                variant="secondary"
-                onClick={goSettle}
-                icon={<Icon name="account_balance_wallet" size={18} />}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle/80 pt-4">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <AvatarStack members={groupMembers} max={5} size="sm" />
+                <p className="truncate text-label-md text-on-surface-variant">
+                  {groupMembers.map((member) => member.name).join(", ")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInviteOpen(true)}
+                className="press ring-focus inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/20 bg-primary-fixed px-3 text-label-sm font-semibold text-primary transition-colors hover:bg-primary-fixed-dim/80"
               >
-                {net < -0.004 ? "เคลียร์ยอด" : "ดูยอดหนี้"}
-              </Button>
-              <Link
-                href={`/groups/${group.id}/add-bill`}
-                className="press ring-focus inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-4 text-label-lg font-semibold text-white shadow-soft transition-colors hover:bg-[#1d4ed8] md:h-10 dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
-              >
-                <Icon name="add" size={19} weight={500} />
-                <span>เพิ่มบิล</span>
-              </Link>
+                <Icon name="person_add" size={16} />
+                <span>ชวนเพื่อน</span>
+                <span className="money opacity-80">· {group.inviteCode}</span>
+              </button>
             </div>
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle/80 pt-4">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <AvatarStack members={groupMembers} max={5} size="sm" />
-              <p className="truncate text-label-md text-on-surface-variant">
-                {groupMembers.map((member) => member.name).join(", ")}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setInviteOpen(true)}
-              className="press ring-focus inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-container-low px-3 text-label-sm font-medium text-on-surface-variant transition-colors hover:text-text-primary"
-            >
-              <Icon name="qr_code_2" size={15} className="text-primary" />
-              <span className="money font-semibold">{group.inviteCode}</span>
-            </button>
           </div>
         </section>
 
@@ -225,9 +230,6 @@ export function GroupPage({
               <h3 className="mt-3.5 text-title-md font-semibold text-text-primary">
                 ยังไม่มีบิลในกลุ่มนี้
               </h3>
-              <p className="mt-1 max-w-xs text-body-md text-text-muted">
-                สแกนใบเสร็จด้วย AI หรือกรอกรายการเองเพื่อเริ่มหารค่าใช้จ่ายกับเพื่อน
-              </p>
               <Link
                 href={`/groups/${group.id}/add-bill`}
                 className="press ring-focus mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#2563eb] px-4 text-label-lg font-semibold text-white shadow-soft transition-colors hover:bg-[#1d4ed8] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb]"
@@ -334,6 +336,13 @@ export function GroupPage({
         members={groupMembers}
       />
 
+      <GroupSettingsDialog
+        key={`${group.id}:${group.name}:${group.emoji}:${group.imageUrl ?? ""}`}
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        group={group}
+      />
+
       {groupPhotoOpen && group.imageUrl && (
         <Modal
           open
@@ -416,7 +425,7 @@ function GroupJoinGate({
           {group.name}
         </h1>
         <p className="mt-1 text-body-md text-text-muted">
-          {group.location ?? `สมาชิก ${memberCount} คน · เข้าร่วมเพื่อดูบิลและหารค่าใช้จ่าย`}
+          {group.location ?? `สมาชิก ${memberCount} คน`}
         </p>
 
         <div className="mt-6 space-y-2.5">

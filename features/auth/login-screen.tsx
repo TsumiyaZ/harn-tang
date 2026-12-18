@@ -13,12 +13,6 @@ const errorMessages: Record<string, string> = {
   invalid_token: "ข้อมูลบัญชี Google ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง",
 };
 
-const highlights = [
-  { icon: "photo_camera", label: "สแกนใบเสร็จด้วย AI แยกเมนูอัตโนมัติ" },
-  { icon: "balance", label: "หักลบกลบหนี้เหลือยอดเดียวต่อคน" },
-  { icon: "qr_code_2", label: "สร้าง PromptPay QR ระบุยอดให้ทันที" },
-];
-
 function GoogleMark() {
   return (
     <svg aria-hidden="true" className="h-5 w-5 shrink-0" viewBox="0 0 24 24">
@@ -73,27 +67,13 @@ export function LoginScreen() {
 
       <div className="animate-fade-up w-full max-w-sm space-y-6">
         <header className="flex flex-col items-center text-center">
-          <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[#2563eb] text-white dark:bg-[#3b82f6]">
+          <div className="mb-3.5 grid h-12 w-12 place-items-center rounded-2xl bg-[#2563eb] text-white dark:bg-[#3b82f6]">
             <Icon name="receipt_long" filled size={24} />
           </div>
-          <h1 className="text-headline-lg text-text-primary">
-            หารตังค์ <span className="font-medium text-text-muted">Harn-Tang</span>
-          </h1>
-          <p className="mt-1.5 text-body-md text-text-muted">
-            หารบิลกับเพื่อนและเคลียร์ยอดจบในที่เดียว
-          </p>
+          <h1 className="text-headline-lg text-text-primary">หารตังค์</h1>
         </header>
 
         <section className="rounded-2xl border border-border-subtle bg-surface-container-lowest p-6 shadow-soft">
-          <div className="mb-5 text-center">
-            <h2 className="text-headline-sm text-text-primary">
-              เริ่มต้นใช้งาน
-            </h2>
-            <p className="mt-1 text-body-md text-text-muted">
-              เข้าสู่ระบบด้วยบัญชี Google เพื่อสร้างหรือเข้าร่วมกลุ่ม
-            </p>
-          </div>
-
           <a
             href="/api/auth/google"
             onClick={handleGoogleClick}
@@ -102,25 +82,7 @@ export function LoginScreen() {
             <GoogleMark />
             <span>ดำเนินการต่อด้วย Google</span>
           </a>
-
-          <ul className="mt-6 space-y-2.5 border-t border-border-subtle pt-5">
-            {highlights.map((item) => (
-              <li
-                key={item.icon}
-                className="flex items-center gap-2.5 text-label-md text-on-surface-variant"
-              >
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-container-low text-primary">
-                  <Icon name={item.icon} size={16} />
-                </span>
-                <span>{item.label}</span>
-              </li>
-            ))}
-          </ul>
         </section>
-
-        <p className="text-center text-label-sm leading-relaxed text-text-muted">
-          การเข้าใช้งานถือว่าคุณยอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัว
-        </p>
       </div>
     </main>
   );

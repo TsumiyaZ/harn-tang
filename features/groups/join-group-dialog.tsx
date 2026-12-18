@@ -59,9 +59,7 @@ export function JoinGroupDialog({
     <Modal
       open={open}
       onClose={close}
-      eyebrow="เข้าร่วมกลุ่ม"
-      title="เข้าร่วมด้วยรหัสหรือลิงก์เชิญ"
-      description="วางลิงก์เชิญหรือกรอกรหัส 6 ตัวอักษรที่เพื่อนส่งให้"
+      title="เข้าร่วมกลุ่ม"
       size="sm"
       footer={
         <div className="flex gap-2.5">
@@ -84,12 +82,7 @@ export function JoinGroupDialog({
         </div>
       }
     >
-      <Field
-        label="รหัสกลุ่ม หรือลิงก์เชิญ"
-        htmlFor="invite-code"
-        error={error}
-        hint="ตัวอย่าง: ABCDEF หรือ https://.../join/ABCDEF"
-      >
+      <Field label="รหัสกลุ่ม หรือลิงก์เชิญ" htmlFor="invite-code" error={error}>
         <TextInput
           id="invite-code"
           placeholder="ABCDEF"

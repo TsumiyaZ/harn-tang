@@ -6,6 +6,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
@@ -17,7 +18,14 @@ import {
   debtSummary,
   settlementHistory,
 } from "@/lib/finance";
-import { cn, formatShortDate, relativeDate, thb } from "@/lib/utils";
+import type { VerificationMethod } from "@/lib/types";
+import {
+  cn,
+  formatDateTime,
+  formatShortDate,
+  relativeDate,
+  thb,
+} from "@/lib/utils";
 
 export function DebtsPage() {
   const {
@@ -34,6 +42,15 @@ export function DebtsPage() {
   } = useApp();
   const toast = useToast();
   const [selectedDebtId, setSelectedDebtId] = useState<string | null>(null);
+  const [viewingSlip, setViewingSlip] = useState<{
+    url: string;
+    title: string;
+    billTitle?: string;
+    groupName: string;
+    amount: number;
+    createdAt: string;
+    verificationMethod?: VerificationMethod;
+  } | null>(null);
 
   const debts = useMemo(
     () =>
@@ -101,18 +118,9 @@ export function DebtsPage() {
 
       <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
         <section className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-label-md font-medium text-text-muted">
-              ภาพรวมยอดค้างชำระ
-            </p>
-            <h1 className="mt-0.5 text-headline-lg text-text-primary">
-              ยอดหนี้และการเคลียร์ยอด
-            </h1>
-          </div>
-          <span className="hidden items-center gap-1.5 rounded-full border border-border-subtle bg-surface-container-lowest px-3 py-1.5 text-label-sm font-medium text-on-surface-variant sm:inline-flex">
-            <Icon name="receipt_long" size={15} className="text-primary" />
-            แยกยอดชัดเจนตามแต่ละบิล
-          </span>
+          <h1 className="text-headline-lg text-text-primary">
+            ยอดหนี้และการเคลียร์ยอด
+          </h1>
         </section>
 
         <section
@@ -192,36 +200,26 @@ export function DebtsPage() {
           className="space-y-3"
         >
           <div className="flex items-center justify-between">
-            <div>
-              <h2
-                id="bill-debts-heading"
-                className="text-headline-sm text-text-primary"
-              >
-                รายการค้างชำระแยกตามบิล
-              </h2>
-              {debts.length > 0 && (
-                <p className="mt-0.5 text-label-sm text-text-muted">
-                  แตะที่แต่ละบิลเพื่อเปิด QR Code และยืนยันการโอนแยกบิล
-                </p>
-              )}
-            </div>
+            <h2
+              id="bill-debts-heading"
+              className="text-headline-sm text-text-primary"
+            >
+              รายการค้างชำระแยกตามบิล
+            </h2>
             <span className="money tabular-nums text-label-md text-text-muted">
               {debts.length} บิล
             </span>
           </div>
 
           {debts.length === 0 ? (
-            <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-6 py-14 text-center">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-6 py-12 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-owed-to-you/12 text-owed-to-you">
                 <Icon name="check_circle" size={24} filled />
               </span>
-              <h3 className="mt-3.5 text-title-md font-semibold text-text-primary">
+              <h3 className="mt-3 text-title-md font-semibold text-text-primary">
                 ไม่มีหนี้ค้างใน
                 {filterGroup ? ` "${filterGroup.name}"` : "ทุกกลุ่ม"}
               </h3>
-              <p className="mt-1 text-body-md text-text-muted">
-                ทุกยอดเคลียร์ครบเรียบร้อยแล้ว
-              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -320,7 +318,7 @@ export function DebtsPage() {
           {history.length === 0 ? (
             <div className="rounded-2xl border border-border-subtle bg-surface-container-lowest px-4 py-8 text-center">
               <p className="text-body-md text-text-muted">
-                ยังไม่มีประวัติการโอน — เคลียร์ยอดด้านบนแล้วรายการจะแสดงที่นี่
+                ยังไม่มีประวัติการโอน
               </p>
             </div>
           ) : (
@@ -332,6 +330,13 @@ export function DebtsPage() {
                 const settledBill = entry.billId
                   ? billById(entry.billId)
                   : undefined;
+                const groupName =
+                  groups.find((group) => group.id === entry.groupId)?.name ??
+                  "กลุ่ม";
+                const title = iPaid
+                  ? `คุณโอนให้ ${other?.name ?? "เพื่อน"}`
+                  : `ได้รับเงินจาก ${other?.name ?? "เพื่อน"}`;
+
                 return (
                   <div
                     key={entry.id}
@@ -354,9 +359,7 @@ export function DebtsPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <p className="truncate text-label-lg font-semibold text-text-primary">
-                            {iPaid
-                              ? `คุณโอนให้ ${other?.name ?? "เพื่อน"}`
-                              : `ได้รับเงินจาก ${other?.name ?? "เพื่อน"}`}
+                            {title}
                           </p>
                           {entry.verificationMethod === "checkslips" ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-owed-to-you/12 px-2 py-0.5 text-[11px] font-medium text-owed-to-you">
@@ -377,15 +380,35 @@ export function DebtsPage() {
                         </div>
                         <p className="mt-0.5 truncate text-label-sm text-text-muted">
                           {settledBill ? `${settledBill.title} · ` : ""}
-                          {relativeDate(entry.createdAt)} ·{" "}
-                          {groups.find((group) => group.id === entry.groupId)
-                            ?.name ?? "กลุ่ม"}
+                          {relativeDate(entry.createdAt)} · {groupName}
                         </p>
                       </div>
                     </div>
-                    <span className="money tabular-nums shrink-0 text-title-md font-semibold text-text-primary">
-                      {thb(entry.amount, { decimals: entry.amount % 1 !== 0 })}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      {entry.slipUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewingSlip({
+                              url: entry.slipUrl!,
+                              title,
+                              billTitle: settledBill?.title,
+                              groupName,
+                              amount: entry.amount,
+                              createdAt: entry.createdAt,
+                              verificationMethod: entry.verificationMethod,
+                            })
+                          }
+                          className="press ring-focus inline-flex min-h-10 items-center gap-1 rounded-xl border border-border-subtle bg-surface-container-low px-2.5 text-label-sm font-medium text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary md:min-h-8"
+                        >
+                          <Icon name="image" size={15} />
+                          <span>ดูสลิป</span>
+                        </button>
+                      )}
+                      <span className="money tabular-nums text-title-md font-semibold text-text-primary">
+                        {thb(entry.amount, { decimals: entry.amount % 1 !== 0 })}
+                      </span>
+                    </div>
                   </div>
                 );
               })}
@@ -422,6 +445,68 @@ export function DebtsPage() {
             embedded
           />
         ) : null}
+      </Modal>
+      <Modal
+        open={Boolean(viewingSlip)}
+        onClose={() => setViewingSlip(null)}
+        centered
+        size="md"
+        title="สลิปการโอนเงิน"
+        footer={
+          <Button fullWidth onClick={() => setViewingSlip(null)}>
+            ปิด
+          </Button>
+        }
+      >
+        {viewingSlip && (
+          <div className="space-y-4">
+            <div className="grid place-items-center overflow-hidden rounded-xl bg-surface-container-low p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={viewingSlip.url}
+                alt={`สลิปการโอนเงิน ${viewingSlip.title}`}
+                className="max-h-[60vh] w-auto max-w-full rounded-lg object-contain"
+              />
+            </div>
+
+            <div className="rounded-xl border border-border-subtle bg-surface-container-low/50 p-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="text-label-lg font-semibold text-text-primary">
+                      {viewingSlip.title}
+                    </p>
+                    {viewingSlip.verificationMethod === "checkslips" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-owed-to-you/12 px-2 py-0.5 text-[11px] font-medium text-owed-to-you">
+                        <ShieldCheck className="h-3 w-3" strokeWidth={2} />
+                        ยืนยันสลิปแล้ว
+                      </span>
+                    ) : viewingSlip.verificationMethod === "vision_ai" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-medium text-primary">
+                        <Sparkles className="h-3 w-3" strokeWidth={2} />
+                        ตรวจสลิป AI
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-label-sm text-text-muted">
+                    {[
+                      viewingSlip.billTitle,
+                      viewingSlip.groupName,
+                      formatDateTime(viewingSlip.createdAt),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <span className="money tabular-nums shrink-0 text-headline-sm font-bold text-text-primary">
+                  {thb(viewingSlip.amount, {
+                    decimals: viewingSlip.amount % 1 !== 0,
+                  })}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
     </AppShell>
   );

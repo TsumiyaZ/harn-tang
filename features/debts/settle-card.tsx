@@ -383,14 +383,9 @@ export function SettleCard({
       )}
     >
       {embedded ? (
-        <div className="flex flex-col items-center gap-0.5 text-center">
+        <div className="flex flex-col items-center text-center">
           <p className="money tabular-nums text-display-lg-mobile font-bold text-text-primary sm:text-display-lg">
             {thb(due, { decimals: due % 1 !== 0 })}
-          </p>
-          <p className="text-label-sm text-text-muted">
-            {paying
-              ? "เลือกจ่ายเต็มจำนวนหรือแบ่งจ่ายบางส่วนได้"
-              : "ให้เพื่อนสแกน QR แล้วกดยืนยันเมื่อได้รับเงิน"}
           </p>
         </div>
       ) : (
@@ -403,11 +398,6 @@ export function SettleCard({
           </h2>
           <p className="money tabular-nums text-display-lg font-bold text-text-primary">
             {thb(due, { decimals: due % 1 !== 0 })}
-          </p>
-          <p className="text-label-md text-text-muted">
-            {paying
-              ? "เลือกจ่ายเต็มจำนวนหรือแบ่งจ่ายบางส่วนได้"
-              : "ให้เพื่อนสแกน QR แล้วกดยืนยันเมื่อได้รับเงิน"}
           </p>
         </div>
       )}
@@ -524,12 +514,6 @@ export function SettleCard({
                 </div>
               )}
 
-              <p className="text-center text-label-sm text-text-muted">
-                {activeQrMode === "dynamic"
-                  ? `สแกนด้วยแอปธนาคาร ยอด ${thb(qrAmount, { decimals: true })} จะขึ้นอัตโนมัติ`
-                  : `ยอดที่ต้องโอน ${thb(qrAmount, { decimals: qrAmount % 1 !== 0 })} · สแกนด้วยแอปธนาคารเพื่อโอนให้ ${paying ? other.name : "คุณ"}`}
-              </p>
-
               <Button
                 variant="secondary"
                 fullWidth
@@ -537,7 +521,7 @@ export function SettleCard({
                 icon={<Icon name="download" size={18} className="text-primary" />}
               >
                 {activeQrMode === "dynamic"
-                  ? "บันทึกรูป PromptPay QR (PNG)"
+                  ? "บันทึกรูป PromptPay QR"
                   : "บันทึกรูป QR"}
               </Button>
             </div>
@@ -656,17 +640,17 @@ export function SettleCard({
         {liveSlipState === "none" ? (
           <label
             htmlFor="slip-upload"
-            className="flex min-h-20 cursor-pointer items-center gap-3.5 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-4 py-3.5 transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
+            className="flex min-h-16 cursor-pointer items-center gap-3.5 rounded-xl border border-dashed border-border-subtle bg-surface-container-low/40 px-4 py-3 transition-colors hover:border-primary/40 hover:bg-primary-fixed/25"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container-lowest text-primary shadow-soft">
               <ScanLine className="h-5 w-5" strokeWidth={1.75} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-label-lg font-semibold text-text-primary">
-                แนบสลิปโอนเงิน (ตรวจอัตโนมัติ)
+                แนบสลิปโอนเงิน
               </p>
               <p className="truncate text-label-sm text-text-muted">
-                ตรวจสลิปซ้ำ ยอดโอน และบัญชีผู้รับอัตโนมัติ · JPG, PNG, WEBP
+                ตรวจสลิปอัตโนมัติ · JPG, PNG, WEBP
               </p>
             </div>
           </label>
@@ -680,14 +664,9 @@ export function SettleCard({
                 className="h-12 w-10 shrink-0 rounded-lg border border-border-subtle/70 object-cover"
               />
             ) : null}
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-label-lg font-semibold text-primary">
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                <span>กำลังตรวจสอบสลิป...</span>
-              </div>
-              <p className="mt-0.5 text-label-sm text-text-muted">
-                กำลังสแกน QR กันสลิปซ้ำและตรวจสอบยอดเงิน
-              </p>
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-label-lg font-semibold text-primary">
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+              <span>กำลังตรวจสอบสลิป...</span>
             </div>
           </div>
         ) : verification ? (

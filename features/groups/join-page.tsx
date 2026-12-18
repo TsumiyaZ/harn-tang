@@ -117,15 +117,14 @@ export function JoinPage({
                 size="xl"
                 className="mx-auto"
               />
-              <p className="mt-3.5 text-label-sm font-semibold text-primary">
-                คำเชิญเข้าร่วมกลุ่ม
-              </p>
-              <h1 className="mt-1 text-headline-md font-bold text-text-primary">
+              <h1 className="mt-3 text-headline-md font-bold text-text-primary">
                 {preview.group.name}
               </h1>
-              <p className="mt-1 text-body-md text-text-muted">
-                {preview.group.location ?? "หารค่าใช้จ่ายกับเพื่อนได้ง่ายขึ้น"}
-              </p>
+              {preview.group.location && (
+                <p className="mt-1 text-body-md text-text-muted">
+                  {preview.group.location}
+                </p>
+              )}
             </div>
 
             <div className="mt-5 flex items-center justify-between rounded-xl bg-surface-container-low p-3.5">

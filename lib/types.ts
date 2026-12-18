@@ -76,6 +76,7 @@ export interface LedgerEntry {
   kind: LedgerKind;
   billId?: string;
   hasSlip?: boolean;
+  slipUrl?: string;
   verificationMethod?: VerificationMethod;
   createdAt: string;
 }
