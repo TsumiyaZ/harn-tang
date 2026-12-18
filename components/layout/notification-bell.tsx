@@ -33,30 +33,30 @@ function NotificationRow({
       type="button"
       onClick={() => onSelect(notification)}
       className={cn(
-        "flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
+        "flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
         notification.isRead
           ? "bg-transparent hover:bg-surface-container-low/70"
-          : "bg-blue-50/40 hover:bg-blue-50/75 dark:bg-blue-500/[0.08] dark:hover:bg-blue-500/[0.14]",
+          : "bg-blue-50/50 hover:bg-blue-50/80 dark:bg-blue-500/[0.10] dark:hover:bg-blue-500/[0.16]",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+          "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
           isSettle
             ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"
             : "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
         )}
       >
         {isSettle ? (
-          <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <CheckCircle2 className="h-4 w-4" strokeWidth={1.8} />
         ) : (
-          <ReceiptText className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <ReceiptText className="h-4 w-4" strokeWidth={1.8} />
         )}
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-body-md leading-snug text-on-surface-variant">
+        <p className="line-clamp-2 text-label-md leading-snug text-on-surface-variant">
           {isSettle ? (
             actorName ? (
               <>
@@ -102,7 +102,7 @@ function NotificationRow({
             </>
           )}
         </p>
-        <p className="mt-1 text-label-sm text-text-muted">
+        <p className="mt-0.5 text-[11px] text-text-muted">
           {relativeDate(notification.createdAt)}
         </p>
       </div>
@@ -126,13 +126,13 @@ function NotificationListContent({
 
   if (notifications.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center px-5 py-9 text-center">
         <Bell
-          className="h-9 w-9 text-text-muted/45"
+          className="h-7 w-7 text-text-muted/45"
           strokeWidth={1.5}
           aria-hidden="true"
         />
-        <p className="mt-3 text-body-md text-text-muted">
+        <p className="mt-2.5 text-label-md text-text-muted">
           ยังไม่มีการแจ้งเตือนใหม่
         </p>
       </div>
@@ -228,11 +228,19 @@ export function NotificationBell({ className }: { className?: string }) {
         aria-haspopup="dialog"
         title="การแจ้งเตือน"
         className={cn(
-          "press ring-focus relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-text-primary md:h-9 md:w-9",
-          open && "bg-surface-container-low text-text-primary",
+          "press ring-focus relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-all md:h-9 md:w-9",
+          open
+            ? "bg-primary-fixed text-primary ring-2 ring-primary/40"
+            : "text-on-surface-variant hover:bg-surface-container-low hover:text-text-primary",
         )}
       >
-        <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+        <Bell
+          className="h-5 w-5"
+          strokeWidth={open ? 2 : 1.75}
+          fill={open ? "currentColor" : "none"}
+          fillOpacity={open ? 0.2 : 0}
+          aria-hidden="true"
+        />
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
@@ -247,17 +255,17 @@ export function NotificationBell({ className }: { className?: string }) {
         <section
           role="dialog"
           aria-label="การแจ้งเตือน"
-          className="animate-scale-in fixed right-3 top-16 z-50 flex max-h-[min(70dvh,460px)] w-[min(calc(100vw-1.5rem),22rem)] origin-top-right flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest shadow-float md:absolute md:right-0 md:top-full md:mt-2 md:max-h-[480px] md:w-96"
+          className="animate-scale-in fixed right-3 top-16 z-50 flex max-h-[min(60dvh,380px)] w-[min(calc(100vw-2rem),18.5rem)] origin-top-right flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest shadow-float md:absolute md:right-0 md:top-full md:mt-2 md:max-h-[420px] md:w-80"
         >
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle/80 px-4 py-3">
-            <h2 className="text-title-md font-semibold text-text-primary">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle/80 px-3.5 py-2.5">
+            <h2 className="text-label-lg font-semibold text-text-primary">
               การแจ้งเตือน
             </h2>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => void markAllAsRead()}
-                className="ring-focus rounded-md px-1.5 py-0.5 text-label-md font-medium text-primary transition-colors hover:text-primary/80"
+                className="ring-focus rounded-md px-1.5 py-0.5 text-label-sm font-semibold text-primary transition-colors hover:text-primary/80"
               >
                 อ่านทั้งหมดแล้ว
               </button>

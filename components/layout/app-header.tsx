@@ -43,12 +43,10 @@ export function AppHeader({
             <NavMenu />
             <Brand size="md" />
           </div>
-          <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
+          <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
             {actions}
             {showNotifications && <NotificationBell />}
-            <div className="hidden md:flex">
-              <ThemeToggle />
-            </div>
+            <ThemeToggle />
             <ProfileMenu />
           </div>
         </div>
@@ -94,12 +92,10 @@ export function AppHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
+        <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
           {actions}
           {showNotifications && <NotificationBell />}
-          <div className="hidden md:flex">
-            <ThemeToggle />
-          </div>
+          <ThemeToggle />
           <ProfileMenu />
         </div>
       </div>

@@ -56,6 +56,8 @@ test.describe("Harn-Tang E2E flows", () => {
       page.getByRole("heading", { name: "รายละเอียดบิล" }),
     ).toBeVisible();
     await expect(page.getByText("฿1,300", { exact: true })).toBeVisible();
+    await expect(page.getByText("ยังไม่จ่าย", { exact: true })).toBeVisible();
+    await expect(page.getByText("ผู้สำรองจ่าย", { exact: true })).toBeVisible();
   });
 
   test("desktop notification bell opens popover and marks all notifications read", async ({
@@ -325,9 +327,7 @@ test.describe("Harn-Tang E2E flows", () => {
     const menu = page.getByRole("menu", { name: "เมนูนำทาง" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "หน้าหลัก" })).toBeVisible();
-    await expect(
-      menu.getByRole("menuitem", { name: "ออกจากระบบ" }),
-    ).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "ยอดหนี้" })).toBeVisible();
 
     await menu.getByRole("menuitem", { name: "ประวัติค่าใช้จ่าย" }).click();
     await expect(page).toHaveURL(/\/history$/);
@@ -344,8 +344,12 @@ test.describe("Harn-Tang E2E flows", () => {
     await profileMenu.getByRole("menuitem", { name: "ข้อมูลส่วนตัว" }).click();
     await expect(page).toHaveURL(/\/profile$/);
 
-    // Clicking logout opens a confirmation modal instead of logging out immediately
-    await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+    // Clicking logout from the profile menu opens a confirmation modal
+    await page.getByRole("button", { name: "โปรไฟล์ของฉัน" }).click();
+    await page
+      .getByRole("menu", { name: "เมนูโปรไฟล์" })
+      .getByRole("menuitem", { name: "ออกจากระบบ" })
+      .click();
     const logoutModal = page.getByRole("dialog");
     await expect(
       logoutModal.getByRole("heading", { name: "ออกจากระบบ?" }),

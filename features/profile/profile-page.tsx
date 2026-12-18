@@ -4,14 +4,12 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
-import { LogoutConfirmModal } from "@/components/layout/logout-confirm-modal";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput, inputBase } from "@/components/ui/form";
 import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { PromptPayQr } from "@/components/ui/promptpay-qr";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
 import { bankOptions } from "@/lib/bank-options";
 import {
@@ -52,7 +50,6 @@ export function ProfilePage() {
   const [editName, setEditName] = useState(profile.name);
   const [savingPayment, setSavingPayment] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const bankLabel =
     bankOptions.find((bank) => bank.id === bankId)?.label ??
@@ -265,7 +262,7 @@ export function ProfilePage() {
           </div>
         </section>
 
-        <section className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] p-5 text-white shadow-hero dark:border-blue-400/25 dark:from-[#1d4ed8] dark:via-[#1e3a8a] dark:to-[#172554]">
+        <section className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] p-5 text-white shadow-hero dark:border-blue-400/35 dark:from-[#2563eb] dark:via-[#1d4ed8] dark:to-[#1e40af]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15 text-white backdrop-blur-xs">
@@ -331,40 +328,6 @@ export function ProfilePage() {
                 {paymentProfile.accountName || profile.name}
               </p>
             </div>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-border-subtle bg-surface-container-lowest p-5">
-          <h2 className="text-headline-sm text-text-primary">การตั้งค่า</h2>
-          <div className="mt-3 divide-y divide-border-subtle">
-            <div className="flex items-center justify-between gap-3 py-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant">
-                  <Icon name="contrast" size={18} />
-                </span>
-                <p className="text-label-lg font-semibold text-text-primary">
-                  ธีมหน้าจอ
-                </p>
-              </div>
-              <ThemeToggle
-                withLabel
-                className="border border-border-subtle bg-surface-container-lowest"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setLogoutOpen(true)}
-              className="press ring-focus flex w-full items-center gap-3 rounded-xl py-3 text-left transition-colors"
-            >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-you-owe/10 text-you-owe">
-                <Icon name="logout" size={18} />
-              </span>
-              <span className="min-w-0 flex-1 text-label-lg font-semibold text-you-owe">
-                ออกจากระบบ
-              </span>
-              <Icon name="chevron_right" size={18} className="text-outline" />
-            </button>
           </div>
         </section>
       </main>
@@ -587,11 +550,6 @@ export function ProfilePage() {
           </div>
         </form>
       </Modal>
-
-      <LogoutConfirmModal
-        open={logoutOpen}
-        onClose={() => setLogoutOpen(false)}
-      />
     </AppShell>
   );
 }

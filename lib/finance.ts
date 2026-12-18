@@ -448,3 +448,92 @@ export function settlementHistory(ledger: LedgerEntry[], meId: string) {
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 }
+
+export interface BillMemberPaymentStatus {
+  memberId: string;
+  share: number;
+  paidAmount: number;
+  remaining: number;
+  status: "payer" | "paid" | "partial" | "unpaid";
+  slipUrl?: string;
+}
+
+/**
+ * Per-participant payment status for one bill (who paid, partial, or unpaid).
+ * Uses `billDebts` from the payer's perspective so both direct bill settlements
+ * and legacy FIFO settlements stay 100% consistent with `/debts`.
+ */
+export function billPaymentStatuses(
+  bill: Bill,
+  ledger: LedgerEntry[],
+): Record<string, BillMemberPaymentStatus> {
+  const unpaidFromPayer = billDebts(ledger, bill.paidById, bill.groupId).filter(
+    (debt) => debt.billId === bill.id && debt.amount > 0.004,
+  );
+  const remainingByMember = new Map<string, number>();
+  for (const debt of unpaidFromPayer) {
+    remainingByMember.set(debt.memberId, debt.amount);
+  }
+
+  const hasBillLedgerEntry = new Set<string>();
+  const slipByMember = new Map<string, { url: string; createdAt: number }>();
+
+  for (const entry of ledger) {
+    if (entry.billId !== bill.id) continue;
+    if (entry.kind === "bill" && entry.toId === bill.paidById) {
+      hasBillLedgerEntry.add(entry.fromId);
+    } else if (entry.kind === "settlement" && entry.slipUrl) {
+      const otherId =
+        entry.fromId === bill.paidById
+          ? entry.toId
+          : entry.toId === bill.paidById
+            ? entry.fromId
+            : null;
+      if (!otherId) continue;
+      const ts = new Date(entry.createdAt).getTime();
+      const prev = slipByMember.get(otherId);
+      if (!prev || ts >= prev.createdAt) {
+        slipByMember.set(otherId, { url: entry.slipUrl, createdAt: ts });
+      }
+    }
+  }
+
+  const result: Record<string, BillMemberPaymentStatus> = {};
+  for (const [memberId, rawShare] of Object.entries(bill.shares)) {
+    const share = round2(rawShare);
+    if (share <= 0.004) continue;
+
+    if (memberId === bill.paidById) {
+      result[memberId] = {
+        memberId,
+        share,
+        paidAmount: share,
+        remaining: 0,
+        status: "payer",
+      };
+      continue;
+    }
+
+    const remaining = hasBillLedgerEntry.has(memberId)
+      ? round2(Math.min(share, remainingByMember.get(memberId) ?? 0))
+      : share;
+    const paidAmount = round2(Math.max(0, share - remaining));
+    const status =
+      remaining <= 0.004
+        ? "paid"
+        : paidAmount > 0.004
+          ? "partial"
+          : "unpaid";
+
+    result[memberId] = {
+      memberId,
+      share,
+      paidAmount,
+      remaining,
+      status,
+      slipUrl: slipByMember.get(memberId)?.url,
+    };
+  }
+
+  return result;
+}

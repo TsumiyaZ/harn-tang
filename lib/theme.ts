@@ -24,7 +24,7 @@ export function getServerTheme(): Theme {
 function updateThemeColor(theme: Theme) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", theme === "dark" ? "#0a1120" : "#f8f9ff");
+    meta.setAttribute("content", theme === "dark" ? "#141b29" : "#f8fafc");
   }
 }
 
@@ -92,7 +92,7 @@ export const themeInitScript = `
     var paint = function () {
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute("content", theme === "dark" ? "#0a1120" : "#f8f9ff");
+        meta.setAttribute("content", theme === "dark" ? "#141b29" : "#f8fafc");
       }
     };
 

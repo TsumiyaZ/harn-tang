@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   billDebts,
+  billPaymentStatuses,
   buildBillSettlementEntry,
   buildSettlementEntries,
   calculateBill,
@@ -9,7 +10,7 @@ import {
   pairBalances,
   splitEvenly,
 } from "@/lib/finance";
-import type { LedgerEntry } from "@/lib/types";
+import type { Bill, LedgerEntry } from "@/lib/types";
 
 describe("finance calculations", () => {
   it("splits unevenly divisible totals with cent-perfect sum", () => {
@@ -181,6 +182,110 @@ describe("finance calculations", () => {
       billId: "bill-360",
       amount: -160,
       originalAmount: 360,
+    });
+  });
+
+  it("reports per-member payment statuses (payer, paid, partial, unpaid) for a bill", () => {
+    const bill: Bill = {
+      id: "b-1",
+      groupId: "g1",
+      title: "หมูกระทะ",
+      icon: "restaurant",
+      paidById: "u-payer",
+      createdAt: "2026-12-18T01:00:00Z",
+      items: [],
+      splitMode: "equal",
+      participantIds: ["u-payer", "u-paid", "u-partial", "u-unpaid"],
+      vatPercent: 0,
+      servicePercent: 0,
+      subtotal: 1200,
+      vatAmount: 0,
+      serviceAmount: 0,
+      total: 1200,
+      shares: {
+        "u-payer": 300,
+        "u-paid": 300,
+        "u-partial": 300,
+        "u-unpaid": 300,
+      },
+      source: "manual",
+    };
+
+    const ledger: LedgerEntry[] = [
+      {
+        id: "l1",
+        groupId: "g1",
+        fromId: "u-paid",
+        toId: "u-payer",
+        amount: 300,
+        kind: "bill",
+        billId: "b-1",
+        createdAt: "2026-12-18T01:00:00Z",
+      },
+      {
+        id: "l2",
+        groupId: "g1",
+        fromId: "u-partial",
+        toId: "u-payer",
+        amount: 300,
+        kind: "bill",
+        billId: "b-1",
+        createdAt: "2026-12-18T01:00:00Z",
+      },
+      {
+        id: "l3",
+        groupId: "g1",
+        fromId: "u-unpaid",
+        toId: "u-payer",
+        amount: 300,
+        kind: "bill",
+        billId: "b-1",
+        createdAt: "2026-12-18T01:00:00Z",
+      },
+      {
+        id: "s1",
+        groupId: "g1",
+        fromId: "u-payer",
+        toId: "u-paid",
+        amount: 300,
+        kind: "settlement",
+        billId: "b-1",
+        hasSlip: true,
+        slipUrl: "https://example.com/slip-paid.png",
+        createdAt: "2026-12-18T02:00:00Z",
+      },
+      {
+        id: "s2",
+        groupId: "g1",
+        fromId: "u-payer",
+        toId: "u-partial",
+        amount: 100,
+        kind: "settlement",
+        billId: "b-1",
+        createdAt: "2026-12-18T02:05:00Z",
+      },
+    ];
+
+    const statuses = billPaymentStatuses(bill, ledger);
+    expect(statuses["u-payer"]).toMatchObject({
+      status: "payer",
+      remaining: 0,
+    });
+    expect(statuses["u-paid"]).toMatchObject({
+      status: "paid",
+      paidAmount: 300,
+      remaining: 0,
+      slipUrl: "https://example.com/slip-paid.png",
+    });
+    expect(statuses["u-partial"]).toMatchObject({
+      status: "partial",
+      paidAmount: 100,
+      remaining: 200,
+    });
+    expect(statuses["u-unpaid"]).toMatchObject({
+      status: "unpaid",
+      paidAmount: 0,
+      remaining: 300,
     });
   });
 });

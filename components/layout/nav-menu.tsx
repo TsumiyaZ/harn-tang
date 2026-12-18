@@ -10,18 +10,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { LogOut, Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { billDebts, debtSummary } from "@/lib/finance";
-import {
-  getServerTheme,
-  getTheme,
-  subscribeTheme,
-  toggleTheme,
-} from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Brand } from "./brand";
-import { LogoutConfirmModal } from "./logout-confirm-modal";
 
 const emptySubscribe = () => () => {};
 
@@ -38,19 +31,12 @@ export function NavMenu({ className }: { className?: string }) {
   const pathname = usePathname();
   const { ledger, currentUserId } = useApp();
   const [open, setOpen] = useState(false);
-  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false,
   );
-  const theme = useSyncExternalStore(
-    subscribeTheme,
-    getTheme,
-    getServerTheme,
-  );
-  const isDark = theme === "dark";
 
   const debts = useMemo(
     () => billDebts(ledger, currentUserId),
@@ -89,11 +75,6 @@ export function NavMenu({ className }: { className?: string }) {
     if (key === "debts") return pathname.startsWith("/debts");
     return pathname.startsWith("/profile");
   };
-
-  function requestLogout() {
-    close();
-    setLogoutOpen(true);
-  }
 
   return (
     <div className={cn("inline-flex", className)}>
@@ -140,9 +121,9 @@ export function NavMenu({ className }: { className?: string }) {
               <nav
                 role="menu"
                 aria-label="เมนูนำทาง"
-                className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto"
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
               >
-                <div className="space-y-1 px-4 py-5">
+                <div className="space-y-1">
                   {NAV_ITEMS.map((item) => {
                     const active = isActive(item.key);
                     return (
@@ -176,57 +157,11 @@ export function NavMenu({ className }: { className?: string }) {
                     );
                   })}
                 </div>
-
-                <div className="mt-auto flex items-center justify-between gap-3 border-t border-border-subtle/80 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-                  <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-label={
-                      isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"
-                    }
-                    aria-pressed={isDark}
-                    title={isDark ? "โหมดสว่าง" : "โหมดมืด"}
-                    className="press ring-focus inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-text-primary text-surface shadow-soft transition-opacity hover:opacity-90"
-                  >
-                    {isDark ? (
-                      <Sun
-                        className="h-[18px] w-[18px]"
-                        strokeWidth={1.9}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Moon
-                        className="h-[18px] w-[18px]"
-                        strokeWidth={1.9}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={requestLogout}
-                    className="press ring-focus inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-label-lg font-medium text-on-surface-variant transition-colors hover:bg-you-owe/10 hover:text-you-owe"
-                  >
-                    <LogOut
-                      className="h-4 w-4 shrink-0"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <span>ออกจากระบบ</span>
-                  </button>
-                </div>
               </nav>
             </aside>
           </div>,
           document.body,
         )}
-
-      <LogoutConfirmModal
-        open={logoutOpen}
-        onClose={() => setLogoutOpen(false)}
-      />
     </div>
   );
 }
