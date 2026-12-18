@@ -37,90 +37,74 @@ export function GroupsPage() {
     [ledger, currentUserId],
   );
 
+  const hasBalance = summary.owedToYou > 0.004 || summary.youOwe > 0.004;
+
   return (
     <AppShell>
       <AppHeader variant="brand" active="groups" />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
-        <section className="animate-fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-label-md font-medium text-text-muted">
-              ภาพรวมกลุ่ม
-            </p>
-            <h1 className="mt-0.5 truncate text-headline-lg text-text-primary">
-              สวัสดี {currentUser.name}
-            </h1>
-          </div>
+      <main className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 md:space-y-6 md:px-8 md:py-8">
+        <section className="animate-fade-up flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="truncate text-headline-lg text-text-primary">
+            สวัสดี {currentUser.name}
+          </h1>
 
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0 sm:items-center">
             <Button
               variant="secondary"
+              size="sm"
               onClick={() => setJoinOpen(true)}
-              icon={<Icon name="qr_code_2" size={18} />}
+              icon={<Icon name="qr_code_2" size={17} />}
             >
               <span className="truncate">เข้าร่วมด้วยโค้ด</span>
             </Button>
             <Button
+              size="sm"
               onClick={() => setCreateOpen(true)}
-              icon={<Icon name="add" size={19} weight={500} />}
+              icon={<Icon name="add" size={18} weight={500} />}
             >
               <span className="truncate">สร้างกลุ่มใหม่</span>
             </Button>
           </div>
         </section>
 
-        {myGroups.length > 0 && (
-          <section
-            aria-label="สรุปยอดรวมทุกกลุ่ม"
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        {hasBalance && (
+          <Link
+            href="/debts"
+            className="card-hover flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-container-lowest px-4 py-3"
           >
-            <Link
-              href="/debts"
-              className="card-hover flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-container-lowest p-4"
-            >
-              <span className="text-label-md text-text-muted">
-                เพื่อนติดคุณ
-              </span>
-              <p className="money mt-2 text-headline-md font-bold text-owed-to-you md:text-headline-lg">
-                +{thb(summary.owedToYou, { decimals: summary.owedToYou % 1 !== 0 })}
-              </p>
-            </Link>
-
-            <Link
-              href="/debts"
-              className="card-hover flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-container-lowest p-4"
-            >
-              <span className="text-label-md text-text-muted">
-                คุณติดเพื่อน
-              </span>
-              <p className="money mt-2 text-headline-md font-bold text-you-owe md:text-headline-lg">
-                -{thb(summary.youOwe, { decimals: summary.youOwe % 1 !== 0 })}
-              </p>
-            </Link>
-
-            <div className="col-span-2 flex items-center justify-between rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 sm:col-span-1 sm:flex-col sm:items-start sm:justify-between">
-              <span className="text-label-md text-text-muted">
-                กลุ่มที่ใช้งาน
-              </span>
-              <p className="money text-headline-md font-bold text-text-primary sm:mt-2 md:text-headline-lg">
-                {myGroups.length}{" "}
-                <span className="text-body-md font-medium text-text-muted">
-                  กลุ่ม
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-label-md">
+              {summary.owedToYou > 0.004 && (
+                <span className="money font-semibold text-owed-to-you">
+                  เพื่อนติดคุณ +
+                  {thb(summary.owedToYou, {
+                    decimals: summary.owedToYou % 1 !== 0,
+                  })}
                 </span>
-              </p>
+              )}
+              {summary.youOwe > 0.004 && (
+                <span className="money font-semibold text-you-owe">
+                  คุณติดเพื่อน -
+                  {thb(summary.youOwe, { decimals: summary.youOwe % 1 !== 0 })}
+                </span>
+              )}
             </div>
-          </section>
+            <span className="inline-flex shrink-0 items-center gap-1 text-label-sm font-semibold text-primary">
+              เคลียร์ยอด
+              <Icon name="chevron_right" size={16} />
+            </span>
+          </Link>
         )}
 
         <section aria-labelledby="my-groups-heading" className="space-y-3.5">
           <div className="flex items-center justify-between">
             <h2
               id="my-groups-heading"
-              className="text-headline-sm text-text-primary"
+              className="text-title-md font-semibold text-text-primary"
             >
               กลุ่มของฉัน
             </h2>
-            <span className="text-label-md text-text-muted">
+            <span className="text-label-sm text-text-muted">
               {myGroups.length} กลุ่ม
             </span>
           </div>
@@ -153,7 +137,7 @@ export function GroupsPage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
               {myGroups.map((group, index) => (
                 <GroupCard
                   key={group.id}

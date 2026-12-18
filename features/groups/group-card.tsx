@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import type { Group, Member } from "@/lib/types";
-import { AvatarStack } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icon";
 import { cn, thb } from "@/lib/utils";
 
@@ -25,13 +24,15 @@ export function GroupCard({
     <Link
       href={`/groups/${group.id}`}
       onClick={onOpen}
-      className="card-hover animate-fade-up group flex flex-row items-stretch gap-3.5 overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest p-3 sm:flex-col sm:gap-0 sm:p-0"
-      style={{ animationDelay: `${Math.min(index, 6) * 35}ms` }}
+      className="press ring-focus animate-fade-up group flex flex-col gap-2 rounded-2xl text-left"
+      style={{ animationDelay: `${Math.min(index, 6) * 30}ms` }}
     >
       <div
         className={cn(
-          "relative h-20 w-20 shrink-0 self-center overflow-hidden rounded-xl bg-surface-container-low sm:h-36 sm:w-full sm:self-auto sm:rounded-none sm:border-b sm:border-border-subtle/70",
-          group.imageUrl && "border border-border-subtle sm:border-x-0 sm:border-t-0",
+          "relative aspect-[5/4] w-full overflow-hidden rounded-2xl transition-all",
+          group.imageUrl
+            ? "bg-surface-container-low ring-1 ring-inset ring-black/6 dark:ring-white/10"
+            : "border border-border-subtle bg-surface-container-lowest group-hover:border-outline-variant",
         )}
       >
         {group.imageUrl ? (
@@ -43,38 +44,37 @@ export function GroupCard({
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="grid h-full w-full place-items-center">
+          <div className="grid h-full w-full place-items-center bg-primary-fixed/55 dark:bg-surface-container-low/80">
             <span
               aria-hidden="true"
-              className="text-3xl leading-none sm:text-5xl"
+              className="text-4xl leading-none transition-transform duration-200 group-hover:scale-105 sm:text-5xl"
             >
               {group.emoji}
             </span>
           </div>
         )}
+
+        {Math.abs(net) > 0.004 && (
+          <span
+            className={cn(
+              "money absolute bottom-2 right-2 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-sm backdrop-blur-md",
+              net > 0.004
+                ? "bg-emerald-600/90 text-white"
+                : "bg-red-600/90 text-white",
+            )}
+          >
+            {net > 0.004 ? `+${thb(net)}` : `-${thb(Math.abs(net))}`}
+          </span>
+        )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 sm:gap-3.5 sm:p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="truncate text-title-md font-semibold text-text-primary">
-              {group.name}
-            </h3>
-            <p className="money mt-0.5 text-label-md text-text-muted">
-              ยอดรวม {thb(total)}
-            </p>
-          </div>
-          <Icon
-            name="chevron_right"
-            size={20}
-            className="mt-0.5 shrink-0 text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-2 sm:border-t sm:border-border-subtle/80 sm:pt-3">
-          <AvatarStack members={members} max={4} size="xs" />
-          <GroupBalancePill net={net} />
-        </div>
+      <div className="min-w-0 px-0.5">
+        <h3 className="line-clamp-2 text-title-md font-semibold leading-snug text-text-primary transition-colors group-hover:text-primary">
+          {group.name}
+        </h3>
+        <p className="money mt-0.5 truncate text-label-sm text-text-muted">
+          {thb(total)} · {members.length} คน
+        </p>
       </div>
     </Link>
   );
