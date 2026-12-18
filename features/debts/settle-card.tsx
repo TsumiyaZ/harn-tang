@@ -23,12 +23,14 @@ export function SettleCard({
   groupName,
   paymentProfile,
   onSettle,
+  embedded = false,
 }: {
   other: Member;
   balance: number;
   groupName?: string;
   paymentProfile: PaymentProfile;
   onSettle: (amount: number, slip: SettlementSlip | null) => Promise<void>;
+  embedded?: boolean;
 }) {
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -187,23 +189,42 @@ export function SettleCard({
   }
 
   return (
-    <div className="space-y-5 rounded-2xl border border-border-subtle bg-surface-container-lowest p-5 md:p-6">
-      <div className="flex flex-col items-center gap-1 border-b border-border-subtle pb-5 text-center">
-        <span className="rounded-full bg-surface-container-low px-3 py-1 text-label-sm font-medium text-on-surface-variant">
-          {groupName ? `${groupName} · ชำระหนี้` : "ชำระหนี้"}
-        </span>
-        <h2 className="mt-1 text-headline-sm text-text-primary">
-          {paying ? `โอนจ่ายให้ ${other.name}` : `รับเงินจาก ${other.name}`}
-        </h2>
-        <p className="money text-display-lg font-bold text-text-primary">
-          {thb(due, { decimals: due % 1 !== 0 })}
-        </p>
-        <p className="text-label-md text-text-muted">
-          {paying
-            ? "เลือกจ่ายเต็มจำนวนหรือแบ่งจ่ายบางส่วนได้"
-            : "ให้เพื่อนสแกน QR แล้วกดยืนยันเมื่อได้รับเงิน"}
-        </p>
-      </div>
+    <div
+      className={cn(
+        "space-y-5",
+        !embedded &&
+          "rounded-2xl border border-border-subtle bg-surface-container-lowest p-5 md:p-6",
+      )}
+    >
+      {embedded ? (
+        <div className="flex flex-col items-center gap-0.5 text-center">
+          <p className="money text-display-lg-mobile font-bold text-text-primary sm:text-display-lg">
+            {thb(due, { decimals: due % 1 !== 0 })}
+          </p>
+          <p className="text-label-sm text-text-muted">
+            {paying
+              ? "เลือกจ่ายเต็มจำนวนหรือแบ่งจ่ายบางส่วนได้"
+              : "ให้เพื่อนสแกน QR แล้วกดยืนยันเมื่อได้รับเงิน"}
+          </p>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-1 border-b border-border-subtle pb-5 text-center">
+          <span className="rounded-full bg-surface-container-low px-3 py-1 text-label-sm font-medium text-on-surface-variant">
+            {groupName ? `${groupName} · ชำระหนี้` : "ชำระหนี้"}
+          </span>
+          <h2 className="mt-1 text-headline-sm text-text-primary">
+            {paying ? `โอนจ่ายให้ ${other.name}` : `รับเงินจาก ${other.name}`}
+          </h2>
+          <p className="money text-display-lg font-bold text-text-primary">
+            {thb(due, { decimals: due % 1 !== 0 })}
+          </p>
+          <p className="text-label-md text-text-muted">
+            {paying
+              ? "เลือกจ่ายเต็มจำนวนหรือแบ่งจ่ายบางส่วนได้"
+              : "ให้เพื่อนสแกน QR แล้วกดยืนยันเมื่อได้รับเงิน"}
+          </p>
+        </div>
+      )}
 
       {hasChannel ? (
         <div className="space-y-4">

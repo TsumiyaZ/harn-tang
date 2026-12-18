@@ -25,10 +25,15 @@ export function GroupCard({
     <Link
       href={`/groups/${group.id}`}
       onClick={onOpen}
-      className="card-hover animate-fade-up group flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest"
+      className="card-hover animate-fade-up group flex flex-row items-stretch gap-3.5 overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest p-3 sm:flex-col sm:gap-0 sm:p-0"
       style={{ animationDelay: `${Math.min(index, 6) * 35}ms` }}
     >
-      <div className="relative h-40 w-full overflow-hidden border-b border-border-subtle/70 bg-surface-container-low sm:h-44">
+      <div
+        className={cn(
+          "relative h-20 w-20 shrink-0 self-center overflow-hidden rounded-xl bg-surface-container-low sm:h-36 sm:w-full sm:self-auto sm:rounded-none sm:border-b sm:border-border-subtle/70",
+          group.imageUrl && "border border-border-subtle sm:border-x-0 sm:border-t-0",
+        )}
+      >
         {group.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -39,14 +44,17 @@ export function GroupCard({
           />
         ) : (
           <div className="grid h-full w-full place-items-center">
-            <span aria-hidden="true" className="text-5xl leading-none">
+            <span
+              aria-hidden="true"
+              className="text-3xl leading-none sm:text-5xl"
+            >
               {group.emoji}
             </span>
           </div>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 sm:gap-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="truncate text-title-md font-semibold text-text-primary">
@@ -63,7 +71,7 @@ export function GroupCard({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-border-subtle/80 pt-3">
+        <div className="flex items-center justify-between gap-2 sm:border-t sm:border-border-subtle/80 sm:pt-3">
           <AvatarStack members={members} max={4} size="xs" />
           <GroupBalancePill net={net} />
         </div>

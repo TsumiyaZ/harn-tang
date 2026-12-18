@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/ui/avatar";
 import { GroupAvatar } from "@/components/ui/group-avatar";
 import { Icon } from "@/components/ui/icon";
+import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { SettleCard } from "./settle-card";
 import type { SettlementSlip } from "@/lib/app-data";
@@ -29,7 +30,6 @@ export function DebtsPage() {
     settleUp,
   } = useApp();
   const toast = useToast();
-  const settleRef = useRef<HTMLElement | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const pairs = useMemo(
@@ -43,8 +43,9 @@ export function DebtsPage() {
   );
 
   const summary = useMemo(() => debtSummary(pairs), [pairs]);
-  const activePair =
-    pairs.find((pair) => pair.memberId === selectedId) ?? pairs[0] ?? null;
+  const activePair = selectedId
+    ? pairs.find((pair) => pair.memberId === selectedId) ?? null
+    : null;
   const activeMember = activePair ? memberById(activePair.memberId) : null;
   const activeGroup =
     debtFilter === "all"
@@ -55,13 +56,6 @@ export function DebtsPage() {
     [ledger, currentUserId],
   );
 
-  function focusSettle(memberId: string) {
-    setSelectedId(memberId);
-    requestAnimationFrame(() => {
-      settleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  }
-
   async function handleSettle(amount: number, slip: SettlementSlip | null) {
     if (!activePair) return;
     const pair = activePair;
@@ -70,6 +64,7 @@ export function DebtsPage() {
       const settled = await settleUp(pair.memberId, amount, slip);
       if (settled <= 0.004) {
         toast("ไม่มียอดให้เคลียร์ในกลุ่มนี้แล้ว", "info");
+        setSelectedId(null);
         return;
       }
       toast(
@@ -78,6 +73,7 @@ export function DebtsPage() {
           : `บันทึกว่าได้รับ ${thb(settled)} จาก ${name} แล้ว`,
         "success",
       );
+      setSelectedId(null);
     } catch {
       toast("บันทึกการชำระหนี้ไม่สำเร็จ กรุณาลองใหม่", "error");
     }
@@ -175,86 +171,87 @@ export function DebtsPage() {
             ))}
         </div>
 
-        {pairs.length === 0 ? (
-          <section className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-6 py-14 text-center">
-            <span className="grid h-12 w-12 place-items-center rounded-xl bg-owed-to-you/12 text-owed-to-you">
-              <Icon name="check_circle" size={24} filled />
+        <section
+          aria-labelledby="individual-debts-heading"
+          className="space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <h2
+                id="individual-debts-heading"
+                className="text-headline-sm text-text-primary"
+              >
+                ยอดหนี้รายบุคคล
+              </h2>
+              {pairs.length > 0 && (
+                <p className="mt-0.5 text-label-sm text-text-muted">
+                  แตะที่รายการเพื่อเปิด QR Code และยืนยันการโอน
+                </p>
+              )}
+            </div>
+            <span className="text-label-md text-text-muted">
+              {pairs.length} คน
             </span>
-            <h2 className="mt-3.5 text-title-md font-semibold text-text-primary">
-              ไม่มีหนี้ค้างใน
-              {activeGroup ? ` "${activeGroup.name}"` : "ทุกกลุ่ม"}
-            </h2>
-            <p className="mt-1 text-body-md text-text-muted">
-              ทุกยอดเคลียร์ครบเรียบร้อยแล้ว
-            </p>
-          </section>
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            <section
-              aria-labelledby="individual-debts-heading"
-              className="space-y-3 lg:col-span-5"
-            >
-              <div className="flex items-center justify-between">
-                <h2
-                  id="individual-debts-heading"
-                  className="text-headline-sm text-text-primary"
-                >
-                  ยอดหนี้รายบุคคล
-                </h2>
-                <span className="text-label-md text-text-muted">
-                  {pairs.length} คน
-                </span>
-              </div>
+          </div>
 
-              <div className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface-container-lowest">
-                {pairs.map((pair) => {
-                  const member = memberById(pair.memberId);
-                  if (!member) return null;
-                  const owesMe = pair.amount > 0;
-                  const active = activePair?.memberId === pair.memberId;
-                  return (
-                    <button
-                      key={pair.memberId}
-                      type="button"
-                      onClick={() => focusSettle(pair.memberId)}
-                      className={cn(
-                        "ring-focus relative flex w-full items-center justify-between gap-3 p-4 text-left transition-colors",
-                        active
-                          ? "bg-primary-fixed/45"
-                          : "bg-surface-container-lowest hover:bg-surface-container-low/60",
-                      )}
-                    >
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-[#2563eb] dark:bg-[#3b82f6]"
-                        />
-                      )}
+          {pairs.length === 0 ? (
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-subtle bg-surface-container-lowest px-6 py-14 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-owed-to-you/12 text-owed-to-you">
+                <Icon name="check_circle" size={24} filled />
+              </span>
+              <h3 className="mt-3.5 text-title-md font-semibold text-text-primary">
+                ไม่มีหนี้ค้างใน
+                {activeGroup ? ` "${activeGroup.name}"` : "ทุกกลุ่ม"}
+              </h3>
+              <p className="mt-1 text-body-md text-text-muted">
+                ทุกยอดเคลียร์ครบเรียบร้อยแล้ว
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {pairs.map((pair, index) => {
+                const member = memberById(pair.memberId);
+                if (!member) return null;
+                const owesMe = pair.amount > 0;
+                const absAmount = Math.abs(pair.amount);
+                return (
+                  <button
+                    key={pair.memberId}
+                    type="button"
+                    onClick={() => setSelectedId(pair.memberId)}
+                    style={{ animationDelay: `${Math.min(index, 6) * 30}ms` }}
+                    className="card-hover press ring-focus animate-fade-up flex flex-col justify-between gap-4 rounded-2xl border border-border-subtle bg-surface-container-lowest p-4 text-left"
+                  >
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar member={member} size="md" />
                         <div className="min-w-0">
                           <p className="truncate text-title-md font-semibold text-text-primary">
                             {member.name}
                           </p>
-                          <p
-                            className={cn(
-                              "money mt-0.5 text-label-md font-medium",
-                              owesMe ? "text-owed-to-you" : "text-you-owe",
-                            )}
-                          >
-                            {owesMe
-                              ? `ติดคุณ ${thb(pair.amount, {
-                                  decimals: pair.amount % 1 !== 0,
-                                })}`
-                              : `คุณติด ${thb(-pair.amount, {
-                                  decimals: -pair.amount % 1 !== 0,
-                                })}`}
+                          <p className="text-label-sm text-text-muted">
+                            {owesMe ? "เพื่อนติดคุณ" : "คุณติดเพื่อน"}
                           </p>
                         </div>
                       </div>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-container-low text-primary">
+                        <Icon name="qr_code_2" size={19} />
+                      </span>
+                    </div>
+
+                    <div className="flex items-end justify-between gap-2 border-t border-border-subtle/80 pt-3">
+                      <p
+                        className={cn(
+                          "money text-headline-md font-bold",
+                          owesMe ? "text-owed-to-you" : "text-you-owe",
+                        )}
+                      >
+                        {owesMe ? "+" : "-"}
+                        {thb(absAmount, { decimals: absAmount % 1 !== 0 })}
+                      </p>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full px-3 py-1.5 text-label-sm font-semibold",
+                          "inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-label-sm font-semibold",
                           owesMe
                             ? "bg-owed-to-you/12 text-owed-to-you"
                             : "bg-[#2563eb] text-white dark:bg-[#3b82f6]",
@@ -262,32 +259,13 @@ export function DebtsPage() {
                       >
                         {owesMe ? "รอรับเงิน" : "จ่ายหนี้"}
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section
-              ref={settleRef}
-              aria-label="เคลียร์ยอดกับเพื่อน"
-              className="lg:sticky lg:top-6 lg:col-span-7"
-            >
-              {activePair && activeMember ? (
-                <div className="animate-fade-up">
-                  <SettleCard
-                    key={`${activeMember.id}:${activePair.amount}`}
-                    other={activeMember}
-                    balance={activePair.amount}
-                    groupName={activeGroup?.name}
-                    paymentProfile={paymentProfile}
-                    onSettle={handleSettle}
-                  />
-                </div>
-              ) : null}
-            </section>
-          </div>
-        )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">
@@ -360,6 +338,32 @@ export function DebtsPage() {
           )}
         </section>
       </main>
+
+      <Modal
+        open={Boolean(activePair && activeMember)}
+        onClose={() => setSelectedId(null)}
+        size="md"
+        eyebrow={activeGroup ? `${activeGroup.name} · ชำระหนี้` : "ชำระหนี้"}
+        title={
+          activePair && activeMember
+            ? activePair.amount < 0
+              ? `โอนจ่ายให้ ${activeMember.name}`
+              : `รับเงินจาก ${activeMember.name}`
+            : undefined
+        }
+      >
+        {activePair && activeMember ? (
+          <SettleCard
+            key={`${activeMember.id}:${activePair.amount}`}
+            other={activeMember}
+            balance={activePair.amount}
+            groupName={activeGroup?.name}
+            paymentProfile={paymentProfile}
+            onSettle={handleSettle}
+            embedded
+          />
+        ) : null}
+      </Modal>
     </AppShell>
   );
 }
