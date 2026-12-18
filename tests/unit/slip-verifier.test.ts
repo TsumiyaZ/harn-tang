@@ -104,6 +104,41 @@ describe("hybrid slip verifier", () => {
         creditor,
       ),
     ).toBe("mismatch");
+
+    // Hyphenated 13-digit Thai National ID PromptPay mask (e.g. x-xxxx-xxxxx-36-55 / x-xxxx-xxxx3-65-5)
+    const idCreditor = {
+      name: "I'am Anat_chaya",
+      accountName: "I'am Anat_chaya",
+      promptPay: "1-3499-01585-36-55",
+    };
+    expect(
+      evaluateReceiverMatch(
+        {
+          amount: 1,
+          transRef: "REF5",
+          senderName: "นาย วัชรกร ช",
+          receiverName: "น.ส. อนัตชญา ป",
+          receiverAccount: "x-xxxx-xxxxx-36-55",
+          transactionDate: "18 ธ.ค. 69 11:03",
+        },
+        idCreditor,
+      ),
+    ).toBe("matched");
+
+    // PromptPay-only creditor with English nickname whose bank resolved to 10-digit account mask -> skipped (no false warning)
+    expect(
+      evaluateReceiverMatch(
+        {
+          amount: 1,
+          transRef: "REF6",
+          senderName: "นาย วัชรกร ช",
+          receiverName: "น.ส. อนัตชญา ป",
+          receiverAccount: "xxx-x-x8812-x",
+          transactionDate: "18 ธ.ค. 69 11:03",
+        },
+        idCreditor,
+      ),
+    ).toBe("skipped");
   });
 
   it("signs and verifies slip tokens and rejects tampering", () => {

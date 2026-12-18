@@ -519,32 +519,41 @@ async function verifyWithCheckSlips({
 const SLIP_VISION_PROMPT = `You are a Thai bank transfer slip verification assistant for the Harn-Tang app.
 Inspect the attached image carefully and return ONLY valid JSON matching the schema.
 
+CRITICAL layout rule for Thai bank slips (K PLUS, SCB EASY, Krungthai NEXT, Bangkok Bank, KMA, ttb touch, MyMo, TrueMoney):
+- Thai slips display TWO parties vertically separated by a downward arrow (↓):
+  1) The TOP party (above the arrow / labeled "จาก" or "From") is ALWAYS the SENDER ("sender_name", "sender_account_masked").
+  2) The BOTTOM party (below the arrow / labeled "ไปยัง", "ถึง", "To", "ผู้รับ", or "พร้อมเพย์" / "PromptPay") is ALWAYS the RECEIVER ("receiver_name", "receiver_account_masked").
+- NEVER put the top (sender) person or top account number into "receiver_name" or "receiver_account_masked". Double-check which block is BELOW the arrow!
+
 Rules:
-1. "is_bank_slip": set to true ONLY if the image is a genuine Thai bank / PromptPay / e-Wallet transfer confirmation slip (e.g. K PLUS, SCB EASY, Krungthai NEXT, Bangkok Bank, KMA, ttb touch, MyMo, TrueMoney). If it is a restaurant receipt, random photo, meme, blank screenshot, or QR code for receiving payment (not a completed transfer slip), set "is_bank_slip": false.
-2. "amount": exact transferred amount in THB as a number (e.g. 650.00). Use 0 if unreadable.
-3. "receiver_name": exact recipient name printed on the slip (keep Thai or English as shown, e.g. "นาย สมชาย ใจดี"), or "" if absent.
-4. "receiver_account_masked": exact masked recipient account or PromptPay number printed on the slip (e.g. "xxx-x-x1234-x" or "08x-xxx-5678"), or "" if absent.
-5. "sender_name": sender name printed on the slip, or "" if absent.
-6. "transaction_date": transfer date and time printed on the slip (e.g. "2026-12-18 14:30" or Thai date string), or "" if absent.
-7. "trans_ref": exact transaction reference / เลขที่รายการ / รหัสอ้างอิง printed on the slip with spaces removed, or "" if absent.`;
+1. "is_bank_slip": set to true ONLY if the image is a genuine Thai bank / PromptPay / e-Wallet transfer confirmation slip. If it is a restaurant receipt, random photo, meme, blank screenshot, or a QR code for receiving payment (not a completed transfer slip), set "is_bank_slip": false.
+2. "amount": exact transferred amount in THB as a number (e.g. 650.00 or 1.00). Use 0 if unreadable.
+3. "sender_name": exact name of the TOP party (ผู้โอน / From), or "" if absent.
+4. "sender_account_masked": exact masked account number of the TOP party (ผู้โอน), or "" if absent.
+5. "receiver_name": exact name of the BOTTOM party (ผู้รับ / To), keeping Thai or English exactly as shown, or "" if absent.
+6. "receiver_account_masked": exact masked account number or PromptPay ID of the BOTTOM party (ผู้รับ / To, e.g. "xxx-x-x1234-x", "08x-xxx-5678", "x-xxxx-xxxxx-36-55", or "xxx-xxx-3655"), or "" if absent.
+7. "transaction_date": transfer date and time printed on the slip (e.g. "18 ธ.ค. 69 11:03" or "2026-12-18 14:30"), or "" if absent.
+8. "trans_ref": exact transaction reference / เลขที่รายการ / รหัสอ้างอิง printed on the slip with spaces removed, or "" if absent.`;
 
 const SLIP_VISION_SCHEMA = {
   type: "OBJECT",
   properties: {
     is_bank_slip: { type: "BOOLEAN" },
     amount: { type: "NUMBER" },
+    sender_name: { type: "STRING" },
+    sender_account_masked: { type: "STRING" },
     receiver_name: { type: "STRING" },
     receiver_account_masked: { type: "STRING" },
-    sender_name: { type: "STRING" },
     transaction_date: { type: "STRING" },
     trans_ref: { type: "STRING" },
   },
   required: [
     "is_bank_slip",
     "amount",
+    "sender_name",
+    "sender_account_masked",
     "receiver_name",
     "receiver_account_masked",
-    "sender_name",
     "transaction_date",
     "trans_ref",
   ],
@@ -553,9 +562,10 @@ const SLIP_VISION_SCHEMA = {
 interface RawVisionSlip {
   is_bank_slip?: boolean;
   amount?: number;
+  sender_name?: string;
+  sender_account_masked?: string;
   receiver_name?: string;
   receiver_account_masked?: string;
-  sender_name?: string;
   transaction_date?: string;
   trans_ref?: string;
 }
@@ -734,7 +744,10 @@ function matchMaskedAccountLast4(
   creditor: SlipCreditorInfo,
 ): boolean {
   if (!slipMasked) return false;
-  const digitGroups = (slipMasked.match(/\d{3,}/g) ?? []).filter(
+  // Collapse hyphens and spaces first so Thai 13-digit PromptPay masks like
+  // "x-xxxx-xxxxx-36-55" or "x-xxxx-xxxx3-65-5" become "xxxxxxxxxx3655".
+  const compact = slipMasked.replace(/[\s-]+/g, "");
+  const digitGroups = (compact.match(/\d{3,}/g) ?? []).filter(
     (group) => group.length >= 3,
   );
   if (digitGroups.length === 0) return false;
@@ -745,12 +758,12 @@ function matchMaskedAccountLast4(
 
   if (candidateAccounts.length === 0) return false;
 
-  // Prefer the last visible digit group (Thai slips show e.g. xxx-x-x1234-x or 08x-xxx-5678).
+  // Prefer the last visible digit group (e.g. xxx-x-x1234-x, 08x-xxx-5678, x-xxxx-xxxxx-36-55).
   const primaryGroup = digitGroups[digitGroups.length - 1];
   const last4 = primaryGroup.slice(-4);
 
   for (const acc of candidateAccounts) {
-    // Exact trailing match (e.g. PromptPay 08x-xxx-5678 -> ends with 5678)
+    // Exact trailing match (e.g. PromptPay 08x-xxx-5678 or 1-xxxx-xxxxx-36-55)
     if (acc.endsWith(last4)) return true;
     // Thai bank check-digit masked match (e.g. xxx-x-x1234-x -> matches acc[-5..-1])
     if (acc.length >= 5 && acc.slice(-5, -1) === last4) return true;
@@ -761,14 +774,28 @@ function matchMaskedAccountLast4(
   return false;
 }
 
+function hasThaiScript(value: string | null | undefined): boolean {
+  return Boolean(value && /[\u0E00-\u0E7F]/.test(value));
+}
+
+function hasLatinScript(value: string | null | undefined): boolean {
+  return Boolean(value && /[A-Za-z]/.test(value));
+}
+
+function looksLikeBankAccountMask(slipMasked: string | null): boolean {
+  if (!slipMasked) return false;
+  const compact = slipMasked.replace(/[\s-]+/g, "");
+  // Standard Thai bank accounts are 10 chars ending with a masked check digit (e.g. xxxxx1234x)
+  return compact.length === 10 && /[xX*]$/.test(compact);
+}
+
 export function evaluateReceiverMatch(
   extracted: SlipExtractedData,
   creditor: SlipCreditorInfo,
 ): ReceiverCheckStatus {
-  const hasConfiguredAccount = Boolean(
-    creditor.accountNumber?.replace(/\D/g, "") ||
-      creditor.promptPay?.replace(/\D/g, ""),
-  );
+  const accountDigits = creditor.accountNumber?.replace(/\D/g, "") ?? "";
+  const promptPayDigits = creditor.promptPay?.replace(/\D/g, "") ?? "";
+  const hasConfiguredAccount = Boolean(accountDigits || promptPayDigits);
   const hasConfiguredName = Boolean(creditor.accountName?.trim());
 
   const accountMatched = matchMaskedAccountLast4(
@@ -790,6 +817,27 @@ export function evaluateReceiverMatch(
 
   // If the slip did not expose receiver text/account cleanly, skip rather than hard-fail.
   if (!extracted.receiverName && !extracted.receiverAccount) {
+    return "skipped";
+  }
+
+  // Real-world Thai PromptPay edge case:
+  // When a creditor only saved a 13-digit National ID / mobile PromptPay (no bank account number)
+  // AND their profile name is in a different script (e.g. English Google nickname vs Thai bank name),
+  // Thai banks (like K PLUS) often resolve PromptPay into the underlying 10-digit bank account mask
+  // (xxx-x-x1234-x) — making direct comparison impossible rather than a genuine mismatch.
+  const onlyPromptPayNoBankAcc = Boolean(promptPayDigits && !accountDigits);
+  const resolvedToBankAcc = looksLikeBankAccountMask(extracted.receiverAccount);
+  const targetName = creditor.accountName?.trim() || creditor.name;
+  const crossScriptName =
+    Boolean(extracted.receiverName) &&
+    ((hasThaiScript(extracted.receiverName) &&
+      !hasThaiScript(targetName) &&
+      hasLatinScript(targetName)) ||
+      (hasLatinScript(extracted.receiverName) &&
+        !hasLatinScript(targetName) &&
+        hasThaiScript(targetName)));
+
+  if (onlyPromptPayNoBankAcc && resolvedToBankAcc && crossScriptName) {
     return "skipped";
   }
 
