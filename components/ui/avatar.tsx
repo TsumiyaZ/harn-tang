@@ -18,6 +18,7 @@ const sizeStyles = {
   lg: "h-10 w-10 text-title-md",
   xl: "h-12 w-12 text-title-md",
   "2xl": "h-16 w-16 text-headline-md",
+  "3xl": "h-24 w-24 text-headline-lg",
 };
 
 interface AvatarProps {

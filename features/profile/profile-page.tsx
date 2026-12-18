@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
 import { useApp } from "@/components/providers/app-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
@@ -195,139 +196,207 @@ export function ProfilePage() {
     <AppShell>
       <AppHeader variant="brand" active="profile" />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
-        <header>
-          <h1 className="text-headline-lg text-text-primary">
-            โปรไฟล์และการรับเงิน
-          </h1>
-        </header>
+      <main className="mx-auto w-full max-w-xl space-y-5 px-4 pb-10 pt-4 md:px-6 md:pt-6">
+        {/* Centered Overlapping Avatar Hero */}
+        <section className="relative mt-11 rounded-3xl border border-blue-200/70 bg-gradient-to-b from-blue-50/85 via-sky-50/45 to-surface-container-lowest px-5 pb-5 pt-14 shadow-soft dark:border-border-subtle dark:from-blue-500/[0.10] dark:via-surface-container-lowest dark:to-surface-container-lowest">
+          {/* Top-left Payment Settings circular button */}
+          <button
+            type="button"
+            aria-label="ตั้งค่าช่องทางรับเงิน"
+            title="ตั้งค่าช่องทางรับเงิน"
+            onClick={openPaymentSettings}
+            className="press ring-focus absolute left-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-border-subtle/80 bg-surface-container-lowest text-on-surface-variant shadow-soft transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <Icon name="settings" size={19} />
+          </button>
 
-        <section className="rounded-2xl border border-border-subtle bg-surface-container-lowest p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
-              <Avatar
-                name={profile.name}
-                tone={profile.tone}
-                src={profile.avatarUrl}
-                size="2xl"
-              />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="truncate text-headline-md font-bold text-text-primary">
-                    {profile.name}
+          {/* Top-right Edit Name circular button */}
+          <button
+            type="button"
+            aria-label="แก้ไขชื่อแสดงผล"
+            title="แก้ไขชื่อแสดงผล"
+            onClick={() => {
+              setEditName(profile.name);
+              setEditOpen(true);
+            }}
+            className="press ring-focus absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-border-subtle/80 bg-surface-container-lowest text-on-surface-variant shadow-soft transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <Icon name="edit" size={18} />
+          </button>
+
+          {/* Floating Centered Avatar */}
+          <div className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2">
+            <Avatar
+              name={profile.name}
+              tone={profile.tone}
+              src={profile.avatarUrl}
+              size="3xl"
+              className="ring-4 ring-surface shadow-float"
+            />
+          </div>
+
+          {/* Centered Identity */}
+          <div className="text-center">
+            <div className="inline-flex max-w-full items-center justify-center gap-1.5">
+              <h1 className="truncate text-headline-md font-bold text-text-primary">
+                {profile.name}
+              </h1>
+              <span
+                title="เชื่อมต่อ Google แล้ว"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-owed-to-you/15 px-2 py-0.5 text-[11px] font-semibold text-owed-to-you"
+              >
+                <Icon name="verified" size={12} />
+                Google
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-body-md text-text-muted">
+              {profile.email}
+            </p>
+          </div>
+
+          {/* Compact 3-Stat Pill Card */}
+          <div className="mt-5 grid grid-cols-3 divide-x divide-border-subtle/80 rounded-2xl border border-border-subtle/80 bg-surface-container-lowest py-3 text-center shadow-soft">
+            <div className="px-2">
+              <p className="money text-headline-sm font-bold text-text-primary">
+                {activeGroups}
+              </p>
+              <p className="mt-0.5 text-label-sm text-text-muted">กลุ่ม</p>
+            </div>
+            <div className="px-2">
+              <p className="money text-headline-sm font-bold text-text-primary">
+                {totalBills}
+              </p>
+              <p className="mt-0.5 text-label-sm text-text-muted">บิลทั้งหมด</p>
+            </div>
+            <div className="px-2">
+              <p className="money text-headline-sm font-bold text-text-primary">
+                {settledCount}
+              </p>
+              <p className="mt-0.5 text-label-sm text-text-muted">เคลียร์แล้ว</p>
+            </div>
+          </div>
+
+          {/* Standout Ocean Blue Payment Card */}
+          <div className="relative mt-4 overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] p-4.5 text-white shadow-hero dark:border-blue-400/35">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15 text-white backdrop-blur-xs">
+                  <Icon name="account_balance_wallet" size={20} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-title-md font-bold text-white">
+                    ช่องทางรับเงินโอน
                   </h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-owed-to-you/12 px-2.5 py-0.5 text-label-sm font-semibold text-owed-to-you">
-                    <Icon name="verified" size={13} />
-                    Google
+                  <span
+                    className={cn(
+                      "mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                      hasPaymentInfo
+                        ? "border-emerald-300/35 bg-emerald-400/20 text-emerald-50"
+                        : "border-amber-300/40 bg-amber-400/25 text-amber-50",
+                    )}
+                  >
+                    <Icon
+                      name={hasPaymentInfo ? "check_circle" : "error"}
+                      size={12}
+                    />
+                    {hasPaymentInfo ? "พร้อมรับโอน" : "ยังไม่ตั้งค่า"}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-body-md text-text-muted">
-                  {profile.email}
+              </div>
+
+              <button
+                type="button"
+                onClick={openPaymentSettings}
+                className="press ring-focus inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 text-label-sm font-bold text-[#1d4ed8] shadow-soft transition-colors hover:bg-blue-50"
+              >
+                <Icon name="edit" size={15} />
+                <span>ตั้งค่า</span>
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/15 pt-3.5">
+              <div className="min-w-0">
+                <p className="text-[11px] text-blue-100/80">
+                  พร้อมเพย์ (PromptPay)
+                </p>
+                <p className="money mt-0.5 truncate text-label-lg font-bold text-white">
+                  {paymentProfile.promptPay
+                    ? formatPromptPayId(paymentProfile.promptPay)
+                    : "—"}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] text-blue-100/80">ธนาคาร</p>
+                <p className="mt-0.5 truncate text-label-md font-semibold text-white">
+                  {paymentProfile.accountNumber
+                    ? paymentProfile.bank || bankLabel
+                    : "—"}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] text-blue-100/80">เลขที่บัญชี</p>
+                <p className="money mt-0.5 truncate text-label-lg font-bold text-white">
+                  {paymentProfile.accountNumber || "—"}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] text-blue-100/80">ชื่อบัญชี</p>
+                <p className="mt-0.5 truncate text-label-md font-semibold text-white">
+                  {paymentProfile.accountName || profile.name}
                 </p>
               </div>
             </div>
+          </div>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setEditName(profile.name);
-                setEditOpen(true);
-              }}
-              icon={<Icon name="edit" size={16} />}
+          {/* Clean Floating Shortcut Cards */}
+          <div className="mt-3.5 space-y-2.5">
+            <Link
+              href="/debts"
+              className="card-hover press ring-focus flex items-center justify-between gap-3 rounded-2xl border border-border-subtle/80 bg-surface-container-lowest px-4 py-3.5 shadow-soft"
             >
-              แก้ไขชื่อแสดงผล
-            </Button>
-          </div>
-
-          <div className="mt-5 grid grid-cols-3 gap-2 border-t border-border-subtle/80 pt-4">
-            <div>
-              <p className="text-label-sm text-text-muted">กลุ่ม</p>
-              <p className="money mt-0.5 text-headline-sm font-bold text-text-primary">
-                {activeGroups}
-              </p>
-            </div>
-            <div>
-              <p className="text-label-sm text-text-muted">บิลทั้งหมด</p>
-              <p className="money mt-0.5 text-headline-sm font-bold text-text-primary">
-                {totalBills}
-              </p>
-            </div>
-            <div>
-              <p className="text-label-sm text-text-muted">เคลียร์ยอดแล้ว</p>
-              <p className="money mt-0.5 text-headline-sm font-bold text-text-primary">
-                {settledCount}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] p-5 text-white shadow-hero dark:border-blue-400/35 dark:from-[#2563eb] dark:via-[#1d4ed8] dark:to-[#1e40af]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15 text-white backdrop-blur-xs">
-                <Icon name="account_balance_wallet" size={20} />
-              </span>
-              <div className="min-w-0">
-                <h2 className="truncate text-headline-sm font-bold text-white">
-                  ช่องทางรับเงินโอน
-                </h2>
-                <span
-                  className={cn(
-                    "mt-1 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-label-sm font-semibold",
-                    hasPaymentInfo
-                      ? "border-emerald-300/35 bg-emerald-400/20 text-emerald-50"
-                      : "border-amber-300/40 bg-amber-400/25 text-amber-50",
-                  )}
-                >
-                  <Icon
-                    name={hasPaymentInfo ? "check_circle" : "error"}
-                    size={13}
-                  />
-                  {hasPaymentInfo ? "พร้อมรับโอน" : "ยังไม่ตั้งค่า"}
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-fixed text-primary">
+                  <Icon name="payments" size={20} />
                 </span>
+                <div className="min-w-0">
+                  <p className="truncate text-label-lg font-semibold text-text-primary">
+                    ยอดหนี้และการเคลียร์ยอด
+                  </p>
+                  <p className="truncate text-label-sm text-text-muted">
+                    PromptPay QR และประวัติการโอน
+                  </p>
+                </div>
               </div>
-            </div>
+              <Icon
+                name="chevron_right"
+                size={19}
+                className="shrink-0 text-outline"
+              />
+            </Link>
 
-            <button
-              type="button"
-              onClick={openPaymentSettings}
-              className="press ring-focus inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 text-label-md font-bold text-[#1d4ed8] shadow-soft transition-colors hover:bg-blue-50 md:min-h-9"
+            <Link
+              href="/history"
+              className="card-hover press ring-focus flex items-center justify-between gap-3 rounded-2xl border border-border-subtle/80 bg-surface-container-lowest px-4 py-3.5 shadow-soft"
             >
-              <Icon name="settings" size={16} />
-              <span>ตั้งค่า</span>
-            </button>
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3.5 border-t border-white/15 pt-4 lg:grid-cols-4">
-            <div className="min-w-0">
-              <p className="text-label-sm text-blue-100/80">
-                พร้อมเพย์ (PromptPay)
-              </p>
-              <p className="money mt-0.5 truncate text-title-md font-bold text-white">
-                {paymentProfile.promptPay
-                  ? formatPromptPayId(paymentProfile.promptPay)
-                  : "—"}
-              </p>
-            </div>
-            <div className="min-w-0">
-              <p className="text-label-sm text-blue-100/80">ธนาคาร</p>
-              <p className="mt-0.5 truncate text-label-lg font-semibold text-white">
-                {paymentProfile.accountNumber ? paymentProfile.bank || bankLabel : "—"}
-              </p>
-            </div>
-            <div className="min-w-0">
-              <p className="text-label-sm text-blue-100/80">เลขที่บัญชี</p>
-              <p className="money mt-0.5 truncate text-title-md font-bold text-white">
-                {paymentProfile.accountNumber || "—"}
-              </p>
-            </div>
-            <div className="min-w-0">
-              <p className="text-label-sm text-blue-100/80">ชื่อบัญชี</p>
-              <p className="mt-0.5 truncate text-label-lg font-semibold text-white">
-                {paymentProfile.accountName || profile.name}
-              </p>
-            </div>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant">
+                  <Icon name="history" size={20} />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-label-lg font-semibold text-text-primary">
+                    ประวัติค่าใช้จ่าย
+                  </p>
+                  <p className="truncate text-label-sm text-text-muted">
+                    สรุปยอดรายเดือนและบิลย้อนหลัง
+                  </p>
+                </div>
+              </div>
+              <Icon
+                name="chevron_right"
+                size={19}
+                className="shrink-0 text-outline"
+              />
+            </Link>
           </div>
         </section>
       </main>
@@ -335,10 +404,9 @@ export function ProfilePage() {
       <Modal
         open={editOpen}
         onClose={() => setEditOpen(false)}
+        centered
         size="sm"
-        eyebrow="โปรไฟล์"
-        title="แก้ไขข้อมูลส่วนตัว"
-        description="ชื่อนี้จะแสดงให้เพื่อนในกลุ่มเห็น"
+        title="แก้ไขชื่อแสดงผล"
         footer={
           <div className="flex gap-2.5">
             <Button
@@ -367,6 +435,9 @@ export function ProfilePage() {
               value={editName}
               autoFocus
               onChange={(event) => setEditName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void saveProfile();
+              }}
             />
           </Field>
           <Field label="อีเมล" htmlFor="profile-email">
